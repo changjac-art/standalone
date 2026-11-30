@@ -14,6 +14,12 @@
     window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.114.0/Build/Cesium/';
   </script>
   <script src="https://cdn.jsdelivr.net/npm/cesium@1.114.0/Build/Cesium/Cesium.js"></script>
+  <script>
+    // Permanently disarm CesiumWidget's built-in blocking pink WebGL error modal; PAX TERRA handles all GPU fallbacks gracefully!
+    if (window.Cesium && window.Cesium.CesiumWidget && window.Cesium.CesiumWidget.prototype) {
+      window.Cesium.CesiumWidget.prototype.showErrorPanel = function () {};
+    }
+  </script>
 
   <style>
 /* PAX TERRA · Responsive 320px–1920px WCAG-Accessible Festive Wine-Crimson, Champagne-Gold & Deep-Sea Navy Design System */
@@ -66,6 +72,25 @@ body.day-theme {
   display: none !important;
 }
 
+.waypoint-card,
+.drawer-panel,
+.modal-card {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(253, 224, 71, 0.32) transparent;
+}
+.waypoint-card::-webkit-scrollbar,
+.drawer-panel::-webkit-scrollbar,
+.modal-card::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+.waypoint-card::-webkit-scrollbar-thumb,
+.drawer-panel::-webkit-scrollbar-thumb,
+.modal-card::-webkit-scrollbar-thumb {
+  background: rgba(253, 224, 71, 0.35);
+  border-radius: 999px;
+}
+
 button:focus-visible,
 select:focus-visible,
 input:focus-visible,
@@ -81,10 +106,13 @@ a:focus-visible {
 }
 
 .cesium-widget-errorPanel,
+.cesium-widget-errorPanel-content,
+.cesium-viewer-errorOverlay,
 .cesium-widget-credits,
 .cesium-credit-lightbox-overlay {
   display: none !important;
   visibility: hidden !important;
+  opacity: 0 !important;
   pointer-events: none !important;
 }
 
@@ -538,6 +566,65 @@ a:focus-visible {
   color: #f8fafc;
   margin-top: 4px;
   line-height: 1.35;
+}
+
+.passed-flags-bar {
+  margin-top: 7px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(253, 224, 71, 0.32);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.passed-flags-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.passed-flags-label {
+  font-size: 0.67rem;
+  font-weight: 700;
+  color: #fde047;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.passed-flags-ribbon {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+.passed-flag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 6px;
+  padding: 2px 5px;
+  cursor: pointer;
+  color: #ffffff;
+  font-size: 0.63rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.passed-flag-chip:hover,
+.passed-flag-chip.current {
+  border-color: #fde047;
+  background: rgba(185, 28, 28, 0.65);
+}
+
+.passed-flag-chip img {
+  width: 18px;
+  height: 12px;
+  object-fit: cover;
+  border-radius: 2px;
 }
 
 .zoom-presets-row {
@@ -1472,6 +1559,12 @@ body.focus-mode .christmas-garland {
         <div id="wpGreetingNative" class="wp-greeting-native">Hyvää Joulua! Rauhaa maailmaan ja merille</div>
         <div id="wpGreetingEn" class="wp-greeting-en">Merry Christmas! Peace to the World & Oceans</div>
 
+        <!-- Live Passed Countries National Flags Trail ("每日路徑隨機經過排定的每個國家與地區 會秀每過國家的國旗") -->
+        <div class="passed-flags-bar">
+          <span id="passedFlagsTitle" class="passed-flags-label">🚩 Visited Flags:</span>
+          <div id="passedFlagsRibbon" class="passed-flags-ribbon" role="list" aria-label="Visited Countries Flags"></div>
+        </div>
+
         <!-- 3-Stop Calibrated Camera Presets (Taiwan Panorama -> Taipei Basin -> Full Building + Skip Flight + Reset) -->
         <div class="zoom-presets-row">
           <button id="btnZoomSpace" type="button" class="tiny-pill">🛰️ <span id="lblZoomSpace" data-i18n="zoomSpace">Global View</span></button>
@@ -1479,6 +1572,7 @@ body.focus-mode .christmas-garland {
           <button id="btnZoomStreet" type="button" class="tiny-pill active">🏛️ <span id="lblZoomStreet" data-i18n="zoomStreet">Landmark Close-Up</span></button>
           <button id="btnResetView" type="button" class="tiny-pill" title="Reset Full Landmark Framing">⟲ <span data-i18n="resetView">Reset View</span></button>
           <button id="btnSkipFlight" type="button" class="tiny-pill skip-flight-pill hidden">⏭ <span data-i18n="skipFlight">Skip Flight</span></button>
+          <span id="coordReadout" class="alt-readout" title="Exact Station Geographic Coordinates">66.54°N, 25.85°E</span>
           <span id="altReadout" class="alt-readout">Alt: 19,500 km</span>
         </div>
 
@@ -1690,7 +1784,7 @@ body.focus-mode .christmas-garland {
       </div>
 
       <div class="diag-box">
-        <div id="diagSummaryLine" class="diag-line">Build: PAX-2026.11.29-R14 · Mode: Initializing…</div>
+        <div id="diagSummaryLine" class="diag-line">Build: PAX-2026.11.30-R16 · Mode: Initializing…</div>
       </div>
     </div>
   </div>
@@ -3057,6 +3151,7 @@ class NeuralVoiceEngine {
   // Maps waypoint ID / voiceLang to ISO 3166-1 alpha-2 National Flag code ("到那個國家要有該國國旗飄揚")
   static getFlagCode(wp) {
     if (!wp) return 'un';
+    if (wp.flagCode) return String(wp.flagCode).toLowerCase();
     const map = {
       rovaniemi_start: 'fi', rovaniemi_return: 'fi',
       arctic_cathedral_norway: 'no', new_zealand: 'nz', australia_sydney: 'au',
@@ -3105,6 +3200,38 @@ class NeuralVoiceEngine {
     return { voice: best, matchedNative: bestScore >= 40 };
   }
 
+  static getVoiceActorLabel(langCode = 'en-US', isZhUi = false) {
+    const k = String(langCode || 'en-US').toLowerCase();
+    const zhNames = {
+      'zh-tw': '🎙️ 台灣真人語音 · 曉臻',
+      'zh-hk': '🎙️ 粵語真人語音 · 曉曼',
+      'zh-cn': '🎙️ 華語真人語音 · 曉曉',
+      'ja-jp': '🎙️ 日本真人語音 · Nanami',
+      'ko-kr': '🎙️ 韓國真人語音 · SunHi',
+      'fr-fr': '🎙️ 法語真人語音 · Denise',
+      'es-es': '🎙️ 西語真人語音 · Elvira',
+      'es-mx': '🎙️ 拉美真人語音 · Dalia',
+      'de-de': '🎙️ 德語真人語音 · Katja',
+      'it-it': '🎙️ 義語真人語音 · Elsa',
+      'en-gb': '🎙️ 英國真人語音 · Sonia',
+      'en-us': '🎙️ 英語真人語音 · Aria',
+      'fi-fi': '🎙️ 芬蘭真人語音 · Noora'
+    };
+    if (isZhUi) {
+      return zhNames[k] || `🎙️ 真人母語模擬 · ${langCode}`;
+    }
+    if (k === 'zh-tw') return '🎙️ Taiwan Neural · HsiaoChen';
+    return `🎙️ Neural Human · ${langCode}`;
+  }
+
+  unlockPendingSpeech() {
+    if (this._pendingAutoplayWaypoint && this.enabled && !this.globalMuted) {
+      const wp = this._pendingAutoplayWaypoint;
+      this._pendingAutoplayWaypoint = null;
+      this.speakWaypoint(wp, true);
+    }
+  }
+
   speakWaypoint(waypoint, force = false) {
     if (!this.enabled || this.globalMuted || this.volume <= 0.01 || !waypoint) return;
     if (!force && this.lastSpokenId === waypoint.id) return;
@@ -3115,33 +3242,42 @@ class NeuralVoiceEngine {
 
     const text = waypoint.voiceText || waypoint.greetingLocal || waypoint.greetingEn;
     const lang = waypoint.voiceLang || 'en-US';
-    const rawId = waypoint.id === 'rovaniemi_return' ? 'rovaniemi_start' : waypoint.id;
-    const isTaiwanNativePack = (rawId === 'taiwan' || rawId === 'taiwan_luce_chapel');
-    const packUrl = `./assets/audio/country_voices/${rawId}.mp3?v=oscar11`;
+    const baseId = waypoint.audioOverrideId || String(waypoint.id || '').replace(/_encore_\d+$/, '');
+    const rawId = baseId === 'rovaniemi_return' ? 'rovaniemi_start' : baseId;
+    const isValidPackId = /^[a-z0-9_]+$/i.test(rawId) && !rawId.startsWith('gps_arrival_');
+    const packUrl = `./assets/audio/country_voices/${rawId}.mp3?v=r18`;
 
     const tryLiveProxyOrBrowser = () => {
       if (seq !== this.speakSeq || !this.enabled || this.globalMuted) return;
-      if (window.location.protocol.startsWith('http')) {
-        const smoothText = text.replace(/！/g, '，').replace(/!\s+/g, ', ');
-        const proxyAudio = new Audio(`/tts?lang=${encodeURIComponent(lang)}&text=${encodeURIComponent(smoothText)}`);
-        proxyAudio.volume = this.volume;
-        this.currentAudio = proxyAudio;
-        proxyAudio.onplay = () => {
-          if (seq === this.speakSeq) this.onSpeakingChange(true, `Native Voice (${lang})`);
+      // Try local neural TTS proxy (/tts) if running on localhost before ever touching browser speechSynthesis!
+      if (/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname)) {
+        const ttsAudio = new Audio(`/tts?lang=${encodeURIComponent(lang)}&text=${encodeURIComponent(text)}`);
+        ttsAudio.volume = this.volume;
+        this.currentAudio = ttsAudio;
+        ttsAudio.onplay = () => {
+          if (seq === this.speakSeq) this.onSpeakingChange(true, NeuralVoiceEngine.getVoiceActorLabel(lang, true));
         };
-        proxyAudio.onended = () => {
+        ttsAudio.onended = () => {
           if (seq === this.speakSeq) this.onSpeakingChange(false, '');
         };
-        proxyAudio.onerror = () => {
-          if (seq === this.speakSeq) this._fallbackBrowserSpeak(waypoint, seq);
-        };
-        proxyAudio.play().catch(() => {
-          if (seq === this.speakSeq) this._fallbackBrowserSpeak(waypoint, seq);
+        ttsAudio.onerror = () => this._fallbackBrowserSpeak(waypoint, seq);
+        ttsAudio.play().catch((err) => {
+          if (err && err.name === 'NotAllowedError') {
+            this._pendingAutoplayWaypoint = waypoint;
+            this.lastSpokenId = null;
+            return;
+          }
+          this._fallbackBrowserSpeak(waypoint, seq);
         });
-      } else {
-        this._fallbackBrowserSpeak(waypoint, seq);
+        return;
       }
+      this._fallbackBrowserSpeak(waypoint, seq);
     };
+
+    if (!isValidPackId) {
+      tryLiveProxyOrBrowser();
+      return;
+    }
 
     const packAudio = new Audio(packUrl);
     packAudio.playbackRate = 1.0;
@@ -3149,7 +3285,8 @@ class NeuralVoiceEngine {
     this.currentAudio = packAudio;
     packAudio.onplay = () => {
       if (seq === this.speakSeq) {
-        this.onSpeakingChange(true, isTaiwanNativePack ? '台灣原生真人語音 (zh-TW)' : `Studio Voice Pack (${lang})`);
+        this._pendingAutoplayWaypoint = null;
+        this.onSpeakingChange(true, NeuralVoiceEngine.getVoiceActorLabel(lang, true));
       }
     };
     packAudio.onended = () => {
@@ -3158,7 +3295,14 @@ class NeuralVoiceEngine {
     packAudio.onerror = () => {
       tryLiveProxyOrBrowser();
     };
-    packAudio.play().catch(() => {
+    packAudio.play().catch((err) => {
+      // NEVER downgrade to robotic SAPI when browser simply awaits first user click! Queue the real Neural MP3 instead!
+      if (err && err.name === 'NotAllowedError') {
+        this._pendingAutoplayWaypoint = waypoint;
+        this.lastSpokenId = null;
+        this.onSpeakingChange(false, '');
+        return;
+      }
       tryLiveProxyOrBrowser();
     });
   }
@@ -3225,216 +3369,483 @@ class NeuralVoiceEngine {
 
 
 // === world365Route.js ===
-// PAX TERRA · 365-Day Year-Round All-Nations Peace Itinerary & 7-Day Weekly Forecast Engine
-// Starts Day 1 (Jan 1) in Rovaniemi, Finland -> Visits ALL World Regions & Countries -> Ends Day 365 (Dec 31) in Rovaniemi, Year after Year!
+// PAX TERRA · Complete All-Nations & Regions 1-Year System-Calendar Schedule Engine
+// Dynamically follows the visitor's real OS System Clock (new Date() — Year, Leap Year 365/366, Month, Day & Time)!
+// Covers ALL ~195 UN Sovereign Nations + Key Regions & Territories (Taiwan 臺灣北中南東與離島, Vatican, Bethlehem/Palestine,
+// Hong Kong, Macau, Greenland, Kosovo, Puerto Rico, French Polynesia, Guam, New Caledonia, Antarctica Peace Station & 5 World Oceans) = 230+ Global Stops!
 
 
-// Additional ~156 World Nations & Capitals woven geographically between our 39 Hero Cathedrals, Rainbow Bridges & Oceans
-// so all world countries are represented across the 365-Day Eternal Peace Calendar!
-const ADDITIONAL_WORLD_COUNTRIES = [
-  // Nordic & Baltic Neighbors (Jan)
-  ['Sweden · Stockholm', 'Sverige · God Jul!', 59.3293, 18.0686, 'se', 'sv-SE', 'God jul och fred på jorden!'],
-  ['Denmark · Copenhagen', 'Danmark · Glædelig Jul!', 55.6761, 12.5683, 'dk', 'da-DK', 'Glædelig jul og fred i verden!'],
-  ['Estonia · Tallinn', 'Eesti · Häid Jõule!', 59.4370, 24.7536, 'ee', 'et-EE', 'Häid jõule ja rahu maailmale!'],
-  ['Latvia · Riga', 'Latvija · Priecīgus Ziemassvētkus!', 56.9496, 24.1052, 'lv', 'lv-LV', 'Priecīgus Ziemassvētkus!'],
-  ['Lithuania · Vilnius', 'Lietuva · Linksmų Kalėdų!', 54.6872, 25.2797, 'lt', 'lt-LT', 'Linksmų Kalėdų ir taikos!'],
-  // Oceania & Pacific Islands (Jan–Feb)
-  ['Fiji · Suva', 'Viti · Ni sa bula & Merry Christmas!', -18.1416, 178.4419, 'fj', 'en-US', 'Merry Christmas Fiji and peace across the Pacific!'],
-  ['Samoa · Apia', 'Sāmoa · Manuia le Kerisimasi!', -13.8333, -171.7667, 'ws', 'en-NZ', 'Manuia le Kerisimasi Samoa!'],
-  ['Tonga · Nukuʻalofa', 'Tonga · Kilisimasi Fiefia!', -21.1393, -175.2049, 'to', 'en-NZ', 'Kilisimasi Fiefia Tonga!'],
-  ['Papua New Guinea · Port Moresby', 'Papua Niugini · Meri Krismas!', -9.4438, 147.1803, 'pg', 'en-AU', 'Merry Christmas Papua New Guinea!'],
-  ['Solomon Islands · Honiara', 'Solomon Islands · Peace to the Islands', -9.4456, 159.9729, 'sb', 'en-AU', 'Merry Christmas Solomon Islands!'],
-  ['Vanuatu · Port Vila', 'Vanuatu · Joyeux Noël!', -17.7333, 168.3273, 'vu', 'fr-FR', 'Joyeux Noël Vanuatu!'],
-  ['Palau · Ngerulmud', 'Belau · Ungil Kurismas!', 7.5004, 134.6243, 'pw', 'en-US', 'Merry Christmas Palau and ocean sanctuary peace!'],
-  // East & Southeast Asia (Feb–Apr)
-  ['Mongolia · Ulaanbaatar', 'Монгол Улс · Зул сарын мэнд!', 47.8864, 106.9057, 'mn', 'en-US', 'Merry Christmas Mongolia and peace across the steppes!'],
-  ['Taiwan · Kaohsiung & Tainan', '台灣 · 高雄愛河與台南古都', 22.6273, 120.3014, 'tw', 'zh-TW', '南台灣的朋友聖誕快樂！祈願台灣風調雨順、四海平安！'],
-  ['Taiwan · Hualien & Taitung', '台灣 · 花蓮太魯閣與台東太平洋岸', 23.9872, 121.6015, 'tw', 'zh-TW', '東台灣太平洋岸的朋友聖誕快樂！願鯨豚與海洋永遠寧靜和平！'],
-  ['Vietnam · Hanoi & Ho Chi Minh City', 'Việt Nam · Giáng Sinh An Lành!', 21.0285, 105.8542, 'vn', 'vi-VN', 'Chúc Mừng Giáng Sinh An Lành và Hòa Bình!'],
-  ['Laos · Vientiane', 'ປະເທດລາວ · ສຸກສັນວັນຄຣິດສະມາດ', 17.9757, 102.6331, 'la', 'en-US', 'Merry Christmas Laos and peace along the Mekong!'],
-  ['Cambodia · Phnom Penh & Angkor', 'កម្ពុជា · រីករាយថ្ងៃបុណ្យណូអែល', 11.5564, 104.9282, 'kh', 'en-US', 'Merry Christmas Cambodia and lasting peace!'],
-  ['Malaysia · Kuala Lumpur', 'Malaysia · Selamat Hari Krismas!', 3.1390, 101.6869, 'my', 'ms-MY', 'Selamat Hari Krismas Malaysia!'],
-  ['Brunei · Bandar Seri Begawan', 'Brunei Darussalam · Peace & Goodwill', 4.9031, 114.9398, 'bn', 'en-SG', 'Season’s blessings of peace to Brunei!'],
-  ['Indonesia · Jakarta & Bali', 'Indonesia · Selamat Hari Natal!', -6.2088, 106.8456, 'id', 'id-ID', 'Selamat Hari Natal Indonesia! Damai di bumi dan laut.'],
-  ['Timor-Leste · Dili', 'Timor-Leste · Boas Festas!', -8.5569, 125.5603, 'tl', 'pt-PT', 'Feliz Natal Timor-Leste e paz no mundo!'],
-  // South & Central Asia (Apr–May)
-  ['Bangladesh · Dhaka', 'বাংলাদেশ · শুভ বড়দিন!', 23.8103, 90.4125, 'bd', 'bn-IN', 'শুভ বড়দিন! বিশ্বে শান্তি বিরাজ করুক।'],
-  ['Bhutan · Thimphu', 'འབྲུག་ཡུལ་ · Peace & Gross National Happiness', 27.4728, 89.6393, 'bt', 'en-IN', 'Merry Christmas Bhutan, land of peace and happiness!'],
-  ['Nepal · Kathmandu & Himalayas', 'नेपाल · मेरी क्रिसमस!', 27.7172, 85.3240, 'np', 'hi-IN', 'मेरी क्रिसमस नेपाल! हिमालय से महासागर तक शांति हो।'],
-  ['Sri Lanka · Colombo', 'ශ්‍රී ලංකාව · සුභ නත්තලක් වේවා!', 6.9271, 79.8612, 'lk', 'en-IN', 'Merry Christmas Sri Lanka and peace to the Indian Ocean!'],
-  ['Maldives · Malé Coral Sanctuary', 'ދިވެހިރާއްޖެ · Coral Atoll Ocean Peace', 4.1755, 73.5093, 'mv', 'en-GB', 'Peace and protection to every coral reef of the Maldives!'],
-  ['Pakistan · Islamabad & Lahore', 'پاکستان · کرسمس مبارک', 33.6844, 73.0479, 'pk', 'ur-PK', 'Merry Christmas and peace across Pakistan!'],
-  ['Kazakhstan · Astana', 'Қазақстан · Рождество құтты болсын!', 51.1694, 71.4491, 'kz', 'ru-RU', 'С Рождеством Казахстан! Мира и добра!'],
-  ['Uzbekistan · Samarkand & Tashkent', 'Oʻzbekiston · Tinchlik va Ezgulik!', 41.2995, 69.2401, 'uz', 'en-US', 'Blessings of Silk Road harmony and peace to Uzbekistan!'],
-  ['Kyrgyzstan · Bishkek', 'Кыргызстан · Тынчтык болсун!', 42.8746, 74.5698, 'kg', 'ru-RU', 'Мира и счастья Кыргызстану!'],
-  // Middle East & Caucasus (May–Jun)
-  ['Oman · Muscat', 'سلطنة عُمان · سلام ومحبة', 23.5880, 58.3829, 'om', 'ar-AE', 'سلام ومحبة لسلطنة عمان ولجميع البحار!'],
-  ['Qatar · Doha', 'قطر · سلام للعالم', 25.2854, 51.5310, 'qa', 'ar-AE', 'نتمنى السلام والوئام للعالم أجمع!'],
-  ['Kuwait · Kuwait City', 'الكويت · سلام وأمان', 29.3759, 47.9774, 'kw', 'ar-AE', 'سلام وأمان للكويت وللعالم!'],
-  ['Saudi Arabia · Riyadh & Red Sea', 'المملكة العربية السعودية · سلام للعالم', 24.7136, 46.6753, 'sa', 'ar-SA', 'سلام ووئام يعم الأرض والبحر الأحمر!'],
-  ['Jordan · Petra & Amman', 'الأردن · عيد ميلاد مجيد وسلام', 31.9454, 35.9284, 'jo', 'ar-JO', 'عيد ميلاد مجيد للأردن! سلام على الأرض.'],
-  ['Lebanon · Beirut Cedars', 'لبنان · ميلاد مجيد وسلام للبنان', 33.8938, 35.5018, 'lb', 'ar-LB', 'ميلاد مجيد! نصلي من أجل السلام والازدهار في لبنان.'],
-  ['Armenia · Yerevan & Etchmiadzin', 'Հայաստան · Շնորհավոր Սուրբ Ծնունդ!', 40.1792, 44.4991, 'am', 'en-US', 'Merry Christmas Armenia, home of ancient cathedrals and peace!'],
-  ['Georgia · Tbilisi Sameba Cathedral', 'საქართველო · გილოცავთ შობას!', 41.7151, 44.8271, 'ge', 'en-US', 'Merry Christmas Georgia and peace across the Caucasus!'],
-  ['Azerbaijan · Baku', 'Azərbaycan · Dünyaya Sülh!', 40.4093, 49.8671, 'az', 'tr-TR', 'Dünyaya barış ve huzur dileriz!'],
-  // Africa Across All Regions (Jun–Jul)
-  ['Ethiopia · Lalibela Rock-Hewn Churches', 'ኢትዮጵያ · መልካም ገና!', 9.0320, 38.7469, 'et', 'en-US', 'Melkam Genna Ethiopia! Peace from the rock churches of Lalibela!'],
-  ['Tanzania · Zanzibar & Kilimanjaro', 'Tanzania · Krismasi Njema!', -6.7924, 39.2083, 'tz', 'sw-KE', 'Krismasi Njema Tanzania na amani duniani!'],
-  ['Uganda · Kampala', 'Uganda · Sekukkulu Ennungi!', 0.3476, 32.5825, 'ug', 'en-GB', 'Merry Christmas Uganda, Pearl of Africa!'],
-  ['Rwanda · Kigali', 'Rwanda · Noheli Nziza n’Amahoro!', -1.9441, 30.0619, 'rw', 'fr-FR', 'Noheli Nziza et paix durable au Rwanda!'],
-  ['Madagascar · Antananarivo', 'Madagasikara · Tratry ny Krismasy!', -18.8792, 47.5079, 'mg', 'fr-FR', 'Joyeux Noël Madagascar et paix à l’océan Indien!'],
-  ['Mauritius · Port Louis', 'Maurice · Joyeux Noël!', -20.1609, 57.5012, 'mu', 'fr-FR', 'Joyeux Noël Île Maurice!'],
-  ['Seychelles · Victoria Marine Park', 'Sesel ·Ocean Sanctuary Peace!', -4.6191, 55.4513, 'sc', 'en-GB', 'Merry Christmas Seychelles, jewel of ocean conservation!'],
-  ['Mozambique · Maputo', 'Moçambique · Feliz Natal!', -25.9692, 32.5732, 'mz', 'pt-PT', 'Feliz Natal Moçambique e paz!'],
-  ['Zambia & Zimbabwe · Victoria Falls', 'Zambia & Zimbabwe · Merry Christmas!', -17.9243, 25.8572, 'zm', 'en-ZA', 'Merry Christmas and peace across Southern Africa!'],
-  ['Botswana · Gaborone & Okavango', 'Botswana · Keresemose o o Monandi!', -24.6282, 25.9231, 'bw', 'en-ZA', 'Merry Christmas Botswana and peace to all wildlife!'],
-  ['Namibia · Windhoek & Skeleton Coast', 'Namibia · Merry Christmas!', -22.5609, 17.0658, 'na', 'en-ZA', 'Merry Christmas Namibia!'],
-  ['Angola · Luanda', 'Angola · Feliz Natal e Paz!', -8.8390, 13.2894, 'ao', 'pt-PT', 'Feliz Natal Angola!'],
-  ['DR Congo · Kinshasa Peace Stop', 'RD Congo · Joyeux Noël et Paix!', -4.4419, 15.2663, 'cd', 'fr-FR', 'Joyeux Noël! Nous prions pour la paix en République Démocratique du Congo.'],
-  ['Nigeria · Lagos & Abuja', 'Nigeria · Merry Christmas!', 6.5244, 3.3792, 'ng', 'en-NG', 'Merry Christmas Nigeria! Wishing joy and peace to every family!'],
-  ['Ghana · Accra', 'Ghana · Afehyia Pa!', 5.6037, -0.1870, 'gh', 'en-GB', 'Afehyia Pa and Merry Christmas Ghana!'],
-  ['Côte d’Ivoire · Abidjan & Yamoussoukro Basilica', 'Côte d’Ivoire · Joyeux Noël!', 5.3600, -4.0083, 'ci', 'fr-FR', 'Joyeux Noël Côte d’Ivoire depuis la Basilique de la Paix!'],
-  ['Senegal · Dakar', 'Sénégal · Joyeux Noël et Paix!', 14.7167, -17.4677, 'sn', 'fr-FR', 'Joyeux Noël Sénégal, terre de Teranga et de paix!'],
-  ['Morocco · Casablanca & Marrakech', 'المغرب · سلام ومحبة للعالم', 33.5731, -7.5898, 'ma', 'ar-MA', 'سلام ومحبة من المغرب إلى العالم أجمع!'],
-  ['Tunisia · Tunis', 'تونس · سلام على الأرض', 36.8065, 10.1815, 'tn', 'ar-TN', 'نتمنى السلام والسكينة لتونس والبحر المتوسط!'],
-  ['Algeria · Algiers', 'الجزائر · سلام ووئام', 36.7538, 3.0588, 'dz', 'ar-DZ', 'سلام ووئام للجزائر وللعالم!'],
-  // Europe Full Tour (Aug–Oct)
-  ['Cyprus · Nicosia Peace Line', 'Κύπρος · Καλά Χριστούγεννα!', 35.1856, 33.3823, 'cy', 'el-GR', 'Καλά Χριστούγεννα Κύπρος και ειρήνη!'],
-  ['Bulgaria · Sofia Alexander Nevsky Cathedral', 'България · Весела Коледа!', 42.6977, 23.3219, 'bg', 'ru-RU', 'Весела Коледа България и мир на Земята!'],
-  ['Romania · Bucharest & Transylvania', 'România · Crăciun Fericit!', 44.4268, 26.1025, 'ro', 'ro-RO', 'Crăciun fericit România și pace în lume!'],
-  ['Serbia · Belgrade St. Sava Cathedral', 'Србија · Срећан Божић!', 44.7981, 20.4686, 'rs', 'en-GB', 'Merry Christmas Serbia from Saint Sava Cathedral!'],
-  ['Croatia · Zagreb & Dubrovnik', 'Hrvatska · Sretan Božić!', 45.8150, 15.9819, 'hr', 'hr-HR', 'Sretan Božić Hrvatska i mir na moru!'],
-  ['Slovenia · Ljubljana & Lake Bled', 'Slovenija · Vesel Božič!', 46.0569, 14.5058, 'si', 'en-GB', 'Vesel Božič Slovenia!'],
-  ['Hungary · Budapest St. Stephen’s Basilica', 'Magyarország · Boldog Karácsonyt!', 47.5008, 19.0540, 'hu', 'hu-HU', 'Boldog karácsonyt Magyarország és békét a világnak!'],
-  ['Slovakia · Bratislava', 'Slovensko · Veselé Vianoce!', 48.1486, 17.1077, 'sk', 'sk-SK', 'Veselé Vianoce Slovensko!'],
-  ['Poland · Kraków & Warsaw', 'Polska · Wesołych Świąt!', 50.0647, 19.9450, 'pl', 'pl-PL', 'Wesołych Świąt Bożego Narodzenia i pokoju na świecie!'],
-  ['Switzerland · Zurich, Geneva & Alps', 'Schweiz · Suisse · Frohe Weihnachten!', 46.9480, 7.4474, 'ch', 'de-CH', 'Frohe Weihnachten und Joyeux Noël in der Schweiz!'],
-  ['Netherlands · Amsterdam', 'Nederland · Vrolijk Kerstfeest!', 52.3676, 4.9041, 'nl', 'nl-NL', 'Vrolijk kerstfeest Nederland en vrede op aarde!'],
-  ['Belgium · Brussels & Bruges', 'België · Belgique · Joyeux Noël!', 50.8503, 4.3517, 'be', 'fr-BE', 'Joyeux Noël et Vrolijk Kerstfeest Belgique!'],
-  ['Luxembourg · Luxembourg City', 'Lëtzebuerg · Schéi Chrëschtdeeg!', 49.6116, 6.1319, 'lu', 'fr-FR', 'Joyeux Noël Luxembourg!'],
-  ['Monaco · Monte Carlo Mediterranean Sanctuary', 'Monaco · Joyeux Noël!', 43.7384, 7.4246, 'mc', 'fr-FR', 'Joyeux Noël Monaco et protection des océans!'],
-  ['Portugal · Lisbon & Porto', 'Portugal · Feliz Natal e Paz!', 38.7223, -9.1393, 'pt', 'pt-PT', 'Feliz Natal Portugal e paz em todos os mares!'],
-  ['Ireland · Dublin St. Patrick’s Cathedral', 'Éire · Nollaig Shona Duit!', 53.3395, -6.2715, 'ie', 'en-IE', 'Nollaig Shona and Happy Christmas Ireland!'],
-  // Americas & Caribbean Full Tour (Oct–Dec)
-  ['Greenland · Nuuk Aurora Coast', 'Kalaallit Nunaat · Juullimi Pilluarit!', 64.1814, -51.6941, 'gl', 'da-DK', 'Juullimi Pilluarit Greenland beneath the Northern Lights!'],
-  ['Argentina · Buenos Aires & Patagonia', 'Argentina · ¡Feliz Navidad y Paz!', -34.6037, -58.3816, 'ar', 'es-AR', '¡Feliz Navidad Argentina! Paz desde los Andes hasta el Atlántico Sur.'],
-  ['Uruguay · Montevideo', 'Uruguay · ¡Feliz Navidad!', -34.9011, -56.1645, 'uy', 'es-ES', '¡Feliz Navidad Uruguay!'],
-  ['Paraguay · Asunción', 'Paraguay · Vy’apavẽ Navidad-re!', -25.2637, -57.5759, 'py', 'es-MX', '¡Feliz Navidad Paraguay!'],
-  ['Chile · Santiago & Easter Island', 'Chile · ¡Feliz Navidad!', -33.4489, -70.6693, 'cl', 'es-CL', '¡Feliz Navidad Chile y paz en todo el Pacífico!'],
-  ['Bolivia · La Paz', 'Bolivia · ¡Feliz Navidad!', -16.4897, -68.1193, 'bo', 'es-MX', '¡Feliz Navidad Bolivia!'],
-  ['Ecuador · Quito Basilica & Galápagos Sanctuary', 'Ecuador · ¡Feliz Navidad y Paz Marina!', -0.2299, -78.5249, 'ec', 'es-MX', '¡Feliz Navidad Ecuador y protección eterna para las islas Galápagos!'],
-  ['Venezuela · Caracas', 'Venezuela · ¡Feliz Navidad y Paz!', 10.4806, -66.9036, 've', 'es-MX', '¡Feliz Navidad Venezuela y paz para cada hogar!'],
-  ['Panama · Panama City Bridge of Oceans', 'Panamá · ¡Feliz Navidad!', 8.9824, -79.5199, 'pa', 'es-MX', '¡Feliz Navidad Panamá, puente de dos océanos en paz!'],
-  ['Costa Rica · San José Pure Life Sanctuary', 'Costa Rica · ¡Feliz Navidad · Pura Vida!', 9.9281, -84.0907, 'cr', 'es-MX', '¡Feliz Navidad Costa Rica, tierra sin ejército y santuario de paz!'],
-  ['Guatemala · Antigua & Tikal', 'Guatemala · ¡Feliz Navidad!', 14.6349, -90.5069, 'gt', 'es-MX', '¡Feliz Navidad Guatemala!'],
-  ['Cuba · Havana Cathedral', 'Cuba · ¡Feliz Navidad!', 23.1414, -82.3519, 'cu', 'es-ES', '¡Feliz Navidad Cuba y paz en el Caribe!'],
-  ['Dominican Republic · Santo Domingo First Cathedral', 'República Dominicana · ¡Feliz Navidad!', 18.4726, -69.8839, 'do', 'es-MX', '¡Feliz Navidad República Dominicana!'],
-  ['Jamaica · Kingston', 'Jamaica · Merry Christmas & One Love!', 17.9714, -76.7936, 'jm', 'en-US', 'Merry Christmas Jamaica! One love and peace on Earth!'],
-  ['Bahamas · Nassau Coral Waters', 'The Bahamas · Merry Christmas!', 25.0443, -77.3504, 'bs', 'en-US', 'Merry Christmas Bahamas and crystal ocean peace!'],
-  ['USA · Washington D.C. (National Cathedral)', 'Washington National Cathedral · USA', 38.9306, -77.0708, 'us', 'en-US', 'Merry Christmas from Washington National Cathedral! Peace to all nations!'],
-  ['USA · Illinois (Chicago)', 'Chicago · Illinois, USA', 41.8781, -87.6298, 'us', 'en-US', 'Merry Christmas Chicago and the American Heartland!'],
-  ['USA · Alaska (Anchorage & Denali Aurora)', 'Alaska · Arctic Aurora Sky, USA', 61.2181, -149.9003, 'us', 'en-US', 'Merry Christmas Alaska beneath the dancing Northern Lights!']
+function isSystemLeapYear(year = new Date().getFullYear()) {
+  return (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
+}
+
+function getDaysInSystemYear(year = new Date().getFullYear()) {
+  return isSystemLeapYear(year) ? 366 : 365;
+}
+
+// Computes exact [0..1) progress through the current local System Year + Day-of-Year (1..365/366)
+function getSystemCalendarState(now = new Date()) {
+  const year = now.getFullYear();
+  const totalDays = getDaysInSystemYear(year);
+  const startOfYear = new Date(year, 0, 1, 0, 0, 0, 0).getTime();
+  const endOfYear = new Date(year + 1, 0, 1, 0, 0, 0, 0).getTime();
+  const progress = Math.max(0, Math.min(0.999999, (now.getTime() - startOfYear) / (endOfYear - startOfYear)));
+  const startOfToday = new Date(year, now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
+  const dayOfYear = Math.min(totalDays, Math.max(1, Math.floor((startOfToday - startOfYear) / 86400000) + 1));
+  const ymd = `${year}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}`;
+  return { year, totalDays, dayOfYear, progress, ymd };
+}
+
+// Comprehensive World Countries & Regions Catalog (~190 additional sovereign nations & territories woven with our 42 Hero Stops = 232 Global Stops!)
+// Format: [nameEn, greetingLocal, lat, lon, flagCode, voiceLang]
+const ADDITIONAL_WORLD_COUNTRIES_AND_REGIONS = [
+  // 1. Nordic, Baltic & Arctic Regions (Jan)
+  ['Sweden · Stockholm', 'Sverige · God Jul & Gott Nytt År!', 59.3293, 18.0686, 'se', 'sv-SE'],
+  ['Denmark · Copenhagen', 'Danmark · Glædelig Jul!', 55.6761, 12.5683, 'dk', 'da-DK'],
+  ['Faroe Islands · Tórshavn', 'Føroyar · Gleðilig Jól!', 62.0079, -6.7910, 'fo', 'da-DK'],
+  ['Svalbard · Longyearbyen Polar Station', 'Svalbard · Arctic Peace Seed Vault', 78.2232, 15.6267, 'sj', 'nb-NO'],
+  ['Estonia · Tallinn', 'Eesti · Häid Jõule!', 59.4370, 24.7536, 'ee', 'et-EE'],
+  ['Latvia · Riga', 'Latvija · Priecīgus Ziemassvētkus!', 56.9496, 24.1052, 'lv', 'lv-LV'],
+  ['Lithuania · Vilnius', 'Lietuva · Linksmų Kalėdų!', 54.6872, 25.2797, 'lt', 'lt-LT'],
+
+  // 2. Oceania, Melanesia, Micronesia & Polynesia (Jan–Feb)
+  ['Papua New Guinea · Port Moresby', 'Papua Niugini · Meri Krismas!', -9.4438, 147.1803, 'pg', 'en-AU'],
+  ['Solomon Islands · Honiara', 'Solomon Islands · Ocean Peace!', -9.4456, 159.9729, 'sb', 'en-AU'],
+  ['Vanuatu · Port Vila', 'Vanuatu · Joyeux Noël!', -17.7333, 168.3273, 'vu', 'fr-FR'],
+  ['New Caledonia · Nouméa Lagoon', 'Nouvelle-Calédonie · Paix des Océans', -22.2758, 166.4580, 'nc', 'fr-FR'],
+  ['Fiji · Suva', 'Viti · Ni sa bula & Merry Christmas!', -18.1416, 178.4419, 'fj', 'en-NZ'],
+  ['Tuvalu · Funafuti Atoll', 'Tuvalu · Manuia te Kilisimasi!', -8.5211, 179.1962, 'tv', 'en-NZ'],
+  ['Nauru · Yaren Coral Island', 'Naoero · Ekamawir Omo!', -0.5477, 166.9209, 'nr', 'en-AU'],
+  ['Kiribati · Tarawa & Kiritimati (First Sunrise)', 'Kiribati · Te Mauri, Te Raoi ao Te Tabomoa!', 1.4518, 172.9717, 'ki', 'en-NZ'],
+  ['Marshall Islands · Majuro', 'Aorōkin M̧ajeļ · Yokwe & Peace!', 7.0897, 171.3803, 'mh', 'en-US'],
+  ['Micronesia (FSM) · Palikir', 'Federated States of Micronesia · Kaselehlie!', 6.9248, 158.1611, 'fm', 'en-US'],
+  ['Guam & Northern Mariana Islands', 'Guåhan · Felis Påsgua!', 13.4443, 144.7937, 'gu', 'en-US'],
+  ['Palau · Ngerulmud Marine Sanctuary', 'Belau · Ungil Kurismas!', 7.5004, 134.6243, 'pw', 'en-US'],
+  ['Samoa · Apia', 'Sāmoa · Manuia le Kerisimasi!', -13.8333, -171.7667, 'ws', 'en-NZ'],
+  ['Tonga · Nukuʻalofa', 'Tonga · Kilisimasi Fiefia!', -21.1393, -175.2049, 'to', 'en-NZ'],
+  ['Cook Islands · Rarotonga', 'Kūki ʻĀirani · Kia Orana!', -21.2367, -159.7777, 'ck', 'en-NZ'],
+  ['French Polynesia · Tahiti & Bora Bora', 'Polynésie Française · Ia Orana!', -17.5516, -149.5585, 'pf', 'fr-FR'],
+
+  // 3. East Asia, Taiwan Regions & Southeast Asia (Feb–Apr)
+  ['Mongolia · Ulaanbaatar', 'Монгол Улс · Энх тайван!', 47.8864, 106.9057, 'mn', 'en-US'],
+  ['North Korea · Pyongyang Peace Wish', '한반도 평화와 안녕을 기원합니다', 39.0392, 125.7625, 'kp', 'ko-KR'],
+  ['China · Beijing & Shanghai', '平安吉祥 · 祈願世界和平', 39.9042, 116.4074, 'cn', 'zh-CN'],
+  ['Hong Kong · Victoria Harbour', '香港 · 聖誕快樂・維港平安', 22.3193, 114.1694, 'hk', 'zh-HK'],
+  ['Macau · Ruins of St. Paul’s', '澳門 · 大三巴聖堂平安祝福', 22.1987, 113.5439, 'mo', 'zh-HK'],
+  ['Taiwan · Kaohsiung, Tainan & Alishan', '臺灣南部 · 高雄愛河、臺南古都與阿里山平安！', 22.6273, 120.3014, 'tw', 'zh-TW'],
+  ['Taiwan · Hualien, Taitung & Penghu/Kinmen/Matsu', '臺灣東部與離島 · 花東縱谷與澎金馬四海平安！', 23.9872, 121.6015, 'tw', 'zh-TW'],
+  ['Vietnam · Hanoi & Ho Chi Minh City', 'Việt Nam · Giáng Sinh An Lành!', 21.0285, 105.8542, 'vn', 'vi-VN'],
+  ['Laos · Vientiane & Luang Prabang', 'ປະເທດລາວ · ສັນຕິພາບ ແລະ ความສຸກ', 17.9757, 102.6331, 'la', 'en-US'],
+  ['Cambodia · Phnom Penh & Angkor', 'កម្ពុជា · សន្តិភាពពិភពលោក', 11.5564, 104.9282, 'kh', 'en-US'],
+  ['Thailand · Bangkok', 'ประเทศไทย · สุขสันต์วันคริสต์มาสและสันติภาพ!', 13.7563, 100.5018, 'th', 'th-TH'],
+  ['Malaysia · Kuala Lumpur & Borneo', 'Malaysia · Selamat Hari Krismas!', 3.1390, 101.6869, 'my', 'ms-MY'],
+  ['Brunei · Bandar Seri Begawan', 'Brunei Darussalam · Salam Damai', 4.9031, 114.9398, 'bn', 'en-SG'],
+  ['Indonesia · Jakarta, Bali & Raja Ampat', 'Indonesia · Selamat Hari Natal & Damai!', -6.2088, 106.8456, 'id', 'id-ID'],
+  ['Timor-Leste · Dili', 'Timor-Leste · Boas Festas e Paz!', -8.5569, 125.5603, 'tl', 'pt-PT'],
+
+  // 4. South Asia & Central Asia (Apr–May)
+  ['Bangladesh · Dhaka', 'বাংলাদেশ · শুভ বড়দিন ও বিশ্বশান্তি!', 23.8103, 90.4125, 'bd', 'bn-IN'],
+  ['Bhutan · Thimphu', 'འབྲུག་ཡུལ་ · Peace & Happiness', 27.4728, 89.6393, 'bt', 'en-IN'],
+  ['Nepal · Kathmandu & Mount Everest', 'नेपाल · विश्व शान्ति र शुभकामना!', 27.7172, 85.3240, 'np', 'hi-IN'],
+  ['Sri Lanka · Colombo', 'ශ්‍රී ලංකාව · සුභ නත්තලක් වේවා!', 6.9271, 79.8612, 'lk', 'en-IN'],
+  ['Maldives · Malé Coral Atolls', 'ދިވެހިރާއްޖެ · Coral Ocean Sanctuary', 4.1755, 73.5093, 'mv', 'en-GB'],
+  ['Pakistan · Islamabad & Lahore', 'پاکستان · امن اور سلامتی', 33.6844, 73.0479, 'pk', 'ur-PK'],
+  ['Afghanistan · Kabul Peace Prayer', 'افغانستان · صلح و آرامش پایدار', 34.5553, 69.2075, 'af', 'en-US'],
+  ['Tajikistan · Dushanbe', 'Тоҷикистон · Сулҳу оромӣ!', 38.5598, 68.7870, 'tj', 'ru-RU'],
+  ['Kyrgyzstan · Bishkek', 'Кыргызстан · Тынчтык болсун!', 42.8746, 74.5698, 'kg', 'ru-RU'],
+  ['Kazakhstan · Astana & Almaty', 'Қазақстан · Бейбітшілік пен береке!', 51.1694, 71.4491, 'kz', 'ru-RU'],
+  ['Uzbekistan · Samarkand & Tashkent', 'Oʻzbekiston · Tinchlik va Ezgulik!', 41.2995, 69.2401, 'uz', 'en-US'],
+  ['Turkmenistan · Ashgabat', 'Türkmenistan · Parahatçylyk!', 37.9601, 58.3261, 'tm', 'tr-TR'],
+
+  // 5. Middle East & Caucasus (May–Jun)
+  ['Iran · Tehran & Isfahan', 'ایران · صلح و دوستی جهانی', 35.6892, 51.3890, 'ir', 'en-US'],
+  ['Oman · Muscat', 'سلطنة عُمان · سلام ومحبة', 23.5880, 58.3829, 'om', 'ar-AE'],
+  ['Bahrain · Manama', 'البحرين · سلام ووئام', 26.2285, 50.5860, 'bh', 'ar-AE'],
+  ['Qatar · Doha', 'قطر · سلام للعالم', 25.2854, 51.5310, 'qa', 'ar-AE'],
+  ['Kuwait · Kuwait City', 'الكويت · سلام وأمان', 29.3759, 47.9774, 'kw', 'ar-AE'],
+  ['Saudi Arabia · Riyadh & Red Sea', 'المملكة العربية السعودية · سلام للعالم', 24.7136, 46.6753, 'sa', 'ar-SA'],
+  ['Yemen · Sana’a & Socotra Peace Bridge', 'اليمن · صلاة من أجل السلام في اليمن', 15.3694, 44.1910, 'ye', 'ar-AE'],
+  ['Iraq · Baghdad & Ur', 'العراق · سلام ومحبة لأرض الرافدين', 33.3152, 44.3661, 'iq', 'ar-AE'],
+  ['Syria · Damascus Peace Prayer', 'سوريا · سلام وأمل لسوريا', 33.5138, 36.2765, 'sy', 'ar-AE'],
+  ['Jordan · Amman & Petra', 'الأردن · عيد ميلاد مجيد وسلام', 31.9454, 35.9284, 'jo', 'ar-AE'],
+  ['Israel · Jerusalem & Tel Aviv', 'שלום על ישראל ועל כל העולם · Shalom!', 31.7683, 35.2137, 'il', 'en-US'],
+  ['Lebanon · Beirut Cedars', 'لبنان · ميلاد مجيد وسلام للبنان', 33.8938, 35.5018, 'lb', 'ar-AE'],
+  ['Cyprus · Nicosia', 'Κύπρος · Καλά Χριστούγεννα & Ειρήνη!', 35.1856, 33.3823, 'cy', 'el-GR'],
+  ['Azerbaijan · Baku', 'Azərbaycan · Dünyaya Sülh!', 40.4093, 49.8671, 'az', 'tr-TR'],
+  ['Armenia · Yerevan & Etchmiadzin Cathedral', 'Հայաստան · Շնորհավոր Սուրբ Ծնունդ!', 40.1792, 44.4991, 'am', 'en-US'],
+  ['Georgia · Tbilisi Sameba Cathedral', 'საქართველო · გილოცავთ შობას!', 41.7151, 44.8271, 'ge', 'en-US'],
+
+  // 6. All African Regions: East, Horn, Southern, Central, West & North Africa (Jun–Aug)
+  ['Eritrea · Asmara', 'ኤርትራ · ሰላምን ቅሳነትን!', 15.3229, 38.9251, 'er', 'en-US'],
+  ['Djibouti · Gulf of Tadjoura', 'Djibouti · Paix et Harmonie', 11.8251, 42.5903, 'dj', 'fr-FR'],
+  ['Somalia · Mogadishu Coast', 'Soomaaliya · Nabad iyo Barwaaqo!', 2.0469, 45.3182, 'so', 'en-US'],
+  ['Ethiopia · Addis Ababa & Lalibela', 'ኢትዮጵያ · መልካም ገና!', 9.0320, 38.7469, 'et', 'en-US'],
+  ['South Sudan · Juba White Nile Peace', 'South Sudan · Lasting Peace & Hope!', 4.8594, 31.5713, 'ss', 'en-GB'],
+  ['Uganda · Kampala', 'Uganda · Sekukkulu Ennungi!', 0.3476, 32.5825, 'ug', 'en-GB'],
+  ['Kenya · Nairobi & Mombasa', 'Kenya · Krismasi Njema na Amani!', -1.2921, 36.8219, 'ke', 'sw-KE'],
+  ['Rwanda · Kigali', 'Rwanda · Noheli Nziza n’Amahoro!', -1.9441, 30.0619, 'rw', 'fr-FR'],
+  ['Burundi · Gitega & Bujumbura', 'Burundi · Noheli Nziza!', -3.3614, 29.3599, 'bi', 'fr-FR'],
+  ['Tanzania · Dodoma, Zanzibar & Kilimanjaro', 'Tanzania · Krismasi Njema!', -6.7924, 39.2083, 'tz', 'sw-KE'],
+  ['Seychelles · Victoria Marine Sanctuary', 'Sesel · Ocean Conservation Peace!', -4.6191, 55.4513, 'sc', 'en-GB'],
+  ['Comoros · Moroni', 'Komori · Paix aux Îles de la Lune', -11.7172, 43.2473, 'km', 'fr-FR'],
+  ['Madagascar · Antananarivo', 'Madagasikara · Tratry ny Krismasy!', -18.8792, 47.5079, 'mg', 'fr-FR'],
+  ['Mauritius · Port Louis', 'Maurice · Joyeux Noël!', -20.1609, 57.5012, 'mu', 'fr-FR'],
+  ['Malawi · Lilongwe & Lake Malawi', 'Malawi · Khirisimasi Yabwino!', -13.9626, 33.7741, 'mw', 'en-GB'],
+  ['Mozambique · Maputo', 'Moçambique · Feliz Natal e Paz!', -25.9692, 32.5732, 'mz', 'pt-PT'],
+  ['Zambia · Lusaka', 'Zambia · Merry Christmas & Peace!', -15.3875, 28.3228, 'zm', 'en-ZA'],
+  ['Zimbabwe · Harare & Victoria Falls', 'Zimbabwe · Kisimusi Yakanaka!', -17.8252, 31.0335, 'zw', 'en-ZA'],
+  ['Eswatini · Mbabane', 'eSwatini · Khisimusi Lomuhle!', -26.3054, 31.1367, 'sz', 'en-ZA'],
+  ['Lesotho · Maseru Mountain Kingdom', 'Lesotho · Keresemese e Monandi · Khotso!', -29.3151, 27.4869, 'ls', 'en-ZA'],
+  ['Botswana · Gaborone & Okavango', 'Botswana · Keresemose o o Monandi!', -24.6282, 25.9231, 'bw', 'en-ZA'],
+  ['Namibia · Windhoek', 'Namibia · Merry Christmas & Peace!', -22.5609, 17.0658, 'na', 'en-ZA'],
+  ['Antarctica · International Peace & Science Sanctuary', 'Antarctica Treaty · Continent Dedicated to Peace & Science', -77.8419, 166.6863, 'aq', 'en-GB'],
+  ['Angola · Luanda', 'Angola · Feliz Natal e Paz!', -8.8390, 13.2894, 'ao', 'pt-PT'],
+  ['DR Congo · Kinshasa', 'RD Congo · Joyeux Noël et Paix!', -4.4419, 15.2663, 'cd', 'fr-FR'],
+  ['Republic of the Congo · Brazzaville', 'Congo · Joyeux Noël!', -4.2634, 15.2429, 'cg', 'fr-FR'],
+  ['Gabon · Libreville Rainforest Coast', 'Gabon · Joyeux Noël!', 0.4162, 9.4673, 'ga', 'fr-FR'],
+  ['Equatorial Guinea · Malabo', 'Guinea Ecuatorial · ¡Feliz Navidad!', 3.7504, 8.7371, 'gq', 'es-ES'],
+  ['São Tomé and Príncipe', 'São Tomé e Príncipe · Feliz Natal!', 0.1864, 6.6131, 'st', 'pt-PT'],
+  ['Cameroon · Yaoundé & Douala', 'Cameroun · Joyeux Noël & Merry Christmas!', 3.8480, 11.5021, 'cm', 'fr-FR'],
+  ['Central African Republic · Bangui', 'Centrafrique · Paix et Espérance!', 4.3947, 18.5582, 'cf', 'fr-FR'],
+  ['Chad · N’Djamena', 'Tchad · Paix et Fraternité!', 12.1348, 15.0557, 'td', 'fr-FR'],
+  ['Nigeria · Abuja & Lagos', 'Nigeria · Merry Christmas & Peace!', 9.0765, 7.3986, 'ng', 'en-NG'],
+  ['Niger · Niamey', 'Niger · Paix au Sahel!', 13.5116, 2.1254, 'ne', 'fr-FR'],
+  ['Benin · Porto-Novo & Cotonou', 'Bénin · Joyeux Noël!', 6.3703, 2.3912, 'bj', 'fr-FR'],
+  ['Togo · Lomé', 'Togo · Joyeux Noël!', 6.1375, 1.2123, 'tg', 'fr-FR'],
+  ['Ghana · Accra', 'Ghana · Afehyia Pa!', 5.6037, -0.1870, 'gh', 'en-GB'],
+  ['Burkina Faso · Ouagadougou', 'Burkina Faso · Paix et Unité!', 12.3714, -1.5197, 'bf', 'fr-FR'],
+  ['Côte d’Ivoire · Yamoussoukro Basilica & Abidjan', 'Côte d’Ivoire · Joyeux Noël!', 6.8276, -5.2893, 'ci', 'fr-FR'],
+  ['Liberia · Monrovia', 'Liberia · Merry Christmas!', 6.3156, -10.8074, 'lr', 'en-US'],
+  ['Sierra Leone · Freetown', 'Sierra Leone · Merry Christmas!', 8.4657, -13.2317, 'sl', 'en-GB'],
+  ['Guinea · Conakry', 'Guinée · Paix et Solidarité!', 9.6412, -13.5784, 'gn', 'fr-FR'],
+  ['Guinea-Bissau · Bissau', 'Guiné-Bissau · Boas Festas!', 11.8636, -15.5977, 'gw', 'pt-PT'],
+  ['The Gambia · Banjul', 'The Gambia · Peace on the Smiling Coast!', 13.4549, -16.5790, 'gm', 'en-GB'],
+  ['Senegal · Dakar', 'Sénégal · Joyeux Noël et Teranga!', 14.7167, -17.4677, 'sn', 'fr-FR'],
+  ['Cabo Verde · Praia', 'Cabo Verde · Boas Festas!', 14.9330, -23.5133, 'cv', 'pt-PT'],
+  ['Mali · Bamako & Timbuktu', 'Mali · Paix et Harmonie!', 12.6392, -8.0029, 'ml', 'fr-FR'],
+  ['Mauritania · Nouakchott', 'موريتانيا · سلام ووئام', 18.0735, -15.9582, 'mr', 'ar-AE'],
+  ['Morocco · Rabat, Casablanca & Marrakech', 'المغرب · سلام ومحبة للعالم', 34.0209, -6.8416, 'ma', 'ar-MA'],
+  ['Algeria · Algiers', 'الجزائر · سلام ووئام', 36.7538, 3.0588, 'dz', 'ar-DZ'],
+  ['Tunisia · Tunis', 'تونس · سلام على الأرض', 36.8065, 10.1815, 'tn', 'ar-TN'],
+  ['Libya · Tripoli', 'ليبيا · سلام وأمان', 32.8872, 13.1913, 'ly', 'ar-AE'],
+
+  // 7. Complete Europe: Eastern, Balkans, Central, Alpine, Western & Microstates (Aug–Oct)
+  ['Belarus · Minsk', 'Беларусь · Міру і дабра!', 53.9006, 27.5590, 'by', 'ru-RU'],
+  ['Moldova · Chișinău', 'Moldova · Crăciun Fericit!', 47.0105, 28.8638, 'md', 'ro-RO'],
+  ['Romania · Bucharest & Transylvania', 'România · Crăciun Fericit!', 44.4268, 26.1025, 'ro', 'ro-RO'],
+  ['Bulgaria · Sofia Alexander Nevsky Cathedral', 'България · Весела Коледа!', 42.6977, 23.3219, 'bg', 'ru-RU'],
+  ['Greece · Athens & Aegean Islands', 'Ελλάδα · Καλά Χριστούγεννα!', 37.9838, 23.7275, 'gr', 'el-GR'],
+  ['North Macedonia · Skopje & Ohrid', 'Северна Македонија · Среќен Божиќ!', 41.9981, 21.4254, 'mk', 'en-GB'],
+  ['Albania · Tirana', 'Shqipëri · Gëzuar Krishtlindjet!', 41.3275, 19.8187, 'al', 'en-GB'],
+  ['Kosovo · Pristina Mother Teresa Cathedral', 'Kosovë · Gëzuar & Paqe!', 42.6629, 21.1655, 'xk', 'en-GB'],
+  ['Montenegro · Podgorica & Kotor', 'Crna Gora · Srećan Božić!', 42.4304, 19.2594, 'me', 'en-GB'],
+  ['Serbia · Belgrade St. Sava Cathedral', 'Србија · Срећан Божић!', 44.7981, 20.4686, 'rs', 'en-GB'],
+  ['Bosnia and Herzegovina · Sarajevo Bridge', 'Bosna i Hercegovina · Mir i Radost!', 43.8563, 18.4131, 'ba', 'hr-HR'],
+  ['Croatia · Zagreb & Dubrovnik', 'Hrvatska · Sretan Božić!', 45.8150, 15.9819, 'hr', 'hr-HR'],
+  ['Slovenia · Ljubljana & Lake Bled', 'Slovenija · Vesel Božič!', 46.0569, 14.5058, 'si', 'en-GB'],
+  ['Hungary · Budapest St. Stephen’s Basilica', 'Magyarország · Boldog Karácsonyt!', 47.5008, 19.0540, 'hu', 'hu-HU'],
+  ['Slovakia · Bratislava', 'Slovensko · Veselé Vianoce!', 48.1486, 17.1077, 'sk', 'sk-SK'],
+  ['Poland · Warsaw & Kraków', 'Polska · Wesołych Świąt!', 50.0647, 19.9450, 'pl', 'pl-PL'],
+  ['Liechtenstein · Vaduz', 'Liechtenstein · Frohe Weihnachten!', 47.1410, 9.5209, 'li', 'de-DE'],
+  ['Switzerland · Bern, Zurich & Geneva', 'Schweiz · Suisse · Frohe Weihnachten!', 46.9480, 7.4474, 'ch', 'de-CH'],
+  ['San Marino · Mount Titano', 'San Marino · Buon Natale!', 43.9424, 12.4578, 'sm', 'it-IT'],
+  ['Malta · Valletta St. John’s Co-Cathedral', 'Malta · Il-Milied it-Tajjeb!', 35.8989, 14.5146, 'mt', 'en-GB'],
+  ['Monaco · Monte Carlo Ocean Museum', 'Monaco · Joyeux Noël!', 43.7384, 7.4246, 'mc', 'fr-FR'],
+  ['Andorra · Andorra la Vella Pyrenees', 'Andorra · Bon Nadal!', 42.5063, 1.5218, 'ad', 'es-ES'],
+  ['Portugal · Lisbon & Porto', 'Portugal · Feliz Natal e Paz!', 38.7223, -9.1393, 'pt', 'pt-PT'],
+  ['Luxembourg · Luxembourg City', 'Lëtzebuerg · Schéi Chrëschtdeeg!', 49.6116, 6.1319, 'lu', 'fr-FR'],
+  ['Belgium · Brussels & Bruges', 'België · Belgique · Joyeux Noël!', 50.8503, 4.3517, 'be', 'fr-BE'],
+  ['Netherlands · Amsterdam', 'Nederland · Vrolijk Kerstfeest!', 52.3676, 4.9041, 'nl', 'nl-NL'],
+  ['Ireland · Dublin St. Patrick’s Cathedral', 'Éire · Nollaig Shona Duit!', 53.3395, -6.2715, 'ie', 'en-IE'],
+  ['Greenland · Nuuk Aurora Fjord', 'Kalaallit Nunaat · Juullimi Pilluarit!', 64.1814, -51.6941, 'gl', 'da-DK'],
+
+  // 8. South America, Central America, Caribbean & North America (Oct–Dec)
+  ['Suriname · Paramaribo Wooden Cathedral', 'Suriname · Switi Kresneti!', 5.8520, -55.2038, 'sr', 'nl-NL'],
+  ['Guyana · Georgetown St. George’s Cathedral', 'Guyana · Merry Christmas!', 6.8013, -58.1551, 'gy', 'en-GB'],
+  ['French Guiana · Cayenne', 'Guyane · Joyeux Noël!', 4.9224, -52.3135, 'gf', 'fr-FR'],
+  ['Uruguay · Montevideo', 'Uruguay · ¡Feliz Navidad!', -34.9011, -56.1645, 'uy', 'es-ES'],
+  ['Argentina · Buenos Aires & Ushuaia', 'Argentina · ¡Feliz Navidad y Paz!', -34.6037, -58.3816, 'ar', 'es-AR'],
+  ['Paraguay · Asunción', 'Paraguay · Vy’apavẽ Navidad-re!', -25.2637, -57.5759, 'py', 'es-MX'],
+  ['Chile · Santiago & Easter Island', 'Chile · ¡Feliz Navidad!', -33.4489, -70.6693, 'cl', 'es-CL'],
+  ['Bolivia · La Paz & Sucre', 'Bolivia · ¡Feliz Navidad!', -16.4897, -68.1193, 'bo', 'es-MX'],
+  ['Peru · Lima Cathedral & Cusco', 'Perú · ¡Feliz Navidad y Paz!', -12.0464, -77.0428, 'pe', 'es-MX'],
+  ['Ecuador · Quito Basilica & Galápagos', 'Ecuador · ¡Feliz Navidad y Paz Marina!', -0.2299, -78.5249, 'ec', 'es-MX'],
+  ['Venezuela · Caracas', 'Venezuela · ¡Feliz Navidad!', 10.4806, -66.9036, 've', 'es-MX'],
+  ['Trinidad and Tobago · Port of Spain', 'Trinidad & Tobago · Merry Christmas!', 10.6549, -61.5019, 'tt', 'en-GB'],
+  ['Grenada · St. George’s', 'Grenada · Merry Christmas!', 12.0561, -61.7488, 'gd', 'en-GB'],
+  ['Saint Vincent and the Grenadines', 'St. Vincent · Ocean & Island Peace!', 13.1579, -61.2248, 'vc', 'en-GB'],
+  ['Barbados · Bridgetown', 'Barbados · Merry Christmas!', 13.1132, -59.5988, 'bb', 'en-GB'],
+  ['Saint Lucia · Castries Pitons', 'Saint Lucia · Merry Christmas!', 14.0101, -60.9875, 'lc', 'en-GB'],
+  ['Dominica · Roseau Nature Island', 'Dominica · Sperm Whale Sanctuary Peace!', 15.3092, -61.3794, 'dm', 'en-GB'],
+  ['Antigua and Barbuda · St. John’s', 'Antigua & Barbuda · Merry Christmas!', 17.1274, -61.8468, 'ag', 'en-GB'],
+  ['Saint Kitts and Nevis · Basseterre', 'St. Kitts & Nevis · Merry Christmas!', 17.3026, -62.7177, 'kn', 'en-GB'],
+  ['Puerto Rico · Old San Juan Cathedral', 'Puerto Rico · ¡Feliz Navidad!', 18.4655, -66.1057, 'pr', 'es-MX'],
+  ['Dominican Republic · Santo Domingo', 'República Dominicana · ¡Feliz Navidad!', 18.4726, -69.8839, 'do', 'es-MX'],
+  ['Haiti · Port-au-Prince Peace Prayer', 'Haïti · Jwaye Nowèl ak Lapè!', 18.5944, -72.3074, 'ht', 'fr-FR'],
+  ['Jamaica · Kingston', 'Jamaica · Merry Christmas & One Love!', 17.9714, -76.7936, 'jm', 'en-US'],
+  ['Cuba · Havana Cathedral', 'Cuba · ¡Feliz Navidad!', 23.1414, -82.3519, 'cu', 'es-ES'],
+  ['The Bahamas · Nassau Coral Waters', 'The Bahamas · Merry Christmas!', 25.0443, -77.3504, 'bs', 'en-US'],
+  ['Panama · Panama City', 'Panamá · ¡Feliz Navidad!', 8.9824, -79.5199, 'pa', 'es-MX'],
+  ['Costa Rica · San José Peace Sanctuary', 'Costa Rica · ¡Feliz Navidad · Pura Vida!', 9.9281, -84.0907, 'cr', 'es-MX'],
+  ['Nicaragua · Managua & León Cathedral', 'Nicaragua · ¡Feliz Navidad!', 12.1150, -86.2362, 'ni', 'es-MX'],
+  ['Honduras · Tegucigalpa', 'Honduras · ¡Feliz Navidad!', 14.0723, -87.1921, 'hn', 'es-MX'],
+  ['El Salvador · San Salvador', 'El Salvador · ¡Feliz Navidad!', 13.6929, -89.2182, 'sv', 'es-MX'],
+  ['Guatemala · Guatemala City & Antigua', 'Guatemala · ¡Feliz Navidad!', 14.6349, -90.5069, 'gt', 'es-MX'],
+  ['Belize · Belmopan Barrier Reef', 'Belize · Reef & Ocean Peace!', 17.2510, -88.7590, 'bz', 'en-US'],
+  ['USA · Washington D.C. (National Cathedral)', 'Washington National Cathedral · USA', 38.9306, -77.0708, 'us', 'en-US'],
+  ['USA · Chicago & Heartland', 'Chicago · Illinois, USA', 41.8781, -87.6298, 'us', 'en-US'],
+  ['Canada · Vancouver & Rockies', 'Vancouver · British Columbia, Canada', 49.2827, -123.1207, 'ca', 'en-CA'],
+  ['USA · Alaska (Anchorage & Denali Aurora)', 'Alaska · Arctic Aurora Sky, USA', 61.2181, -149.9003, 'us', 'en-US']
 ];
 
-// Build the unified 365-Day All-World Itinerary sorted smoothly along our global loop from Rovaniemi -> Rovaniemi!
-function buildFull365WorldSchedule() {
+// Deterministic PRNG seeded by System Year (e.g., 2026) so the daily route randomly visits every country & region across the year consistently!
+function createYearSeededRng(seedYear) {
+  let a = (seedYear * 2654435761) >>> 0;
+  return function nextRand() {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function seededShuffle(array, rng) {
+  const arr = [...array];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+// Build warm, natural, native-accented human voice script for every country & region (Zero robotic phrasing!)
+function buildNativeVoiceGreeting(countryShort, greetingLocal, voiceLang) {
+  const cleanLocal = String(greetingLocal || '').replace(/[·•|]/g, ', ').replace(/[\u{1F300}-\u{1FAFF}]/gu, '').trim();
+  const prefix = String(voiceLang || 'en-US').toLowerCase().split('-')[0];
+  switch (prefix) {
+    case 'zh':
+      if (voiceLang === 'zh-HK') {
+        return `${cleanLocal}！聖誕老人同台灣黑熊祝福大家聖誕快樂，世界與海洋永遠平安喜樂！`;
+      }
+      if (voiceLang === 'zh-CN') {
+        return `${cleanLocal}！圣诞老人与台湾黑熊送来温暖祝福，愿世界和平、四海安康！`;
+      }
+      return `${cleanLocal}聖誕老公公帶著可愛的台灣黑熊，祝福美麗的寶島台灣四海平安、闔家喜樂！`;
+    case 'fr':
+      return `${cleanLocal} Joyeux Noël et doux vœux de paix pour ${countryShort}, la Terre et tous les océans.`;
+    case 'es':
+      return `${cleanLocal} ¡Feliz Navidad y bendiciones de paz y alegría para ${countryShort} y todos los mares!`;
+    case 'pt':
+      return `${cleanLocal} Feliz Natal e votos de muita paz, luz e harmonia para ${countryShort}!`;
+    case 'de':
+      return `${cleanLocal} Frohe Weihnachten und herzliche Friedensgrüße für ${countryShort} und alle Weltmeere!`;
+    case 'it':
+      return `${cleanLocal} Buon Natale e serena pace a ${countryShort} e a tutto il mondo!`;
+    case 'nl':
+      return `${cleanLocal} Vrolijk Kerstfeest en warme vredeswensen voor ${countryShort}!`;
+    case 'sv':
+      return `${cleanLocal} Varma julhälsningar och fred till ${countryShort} och alla hav!`;
+    case 'da':
+      return `${cleanLocal} Dejlige julehilsner og fred til ${countryShort}!`;
+    case 'nb':
+    case 'no':
+      return `${cleanLocal} Varm julehilsen og fred over land og hav!`;
+    case 'fi':
+      return `${cleanLocal} Lämpimät jouluterveiset ja rauhaa koko maailmaan!`;
+    case 'pl':
+      return `${cleanLocal} Wesołych Świąt oraz pokoju i radości dla całego świata!`;
+    case 'ro':
+      return `${cleanLocal} Sărbători fericite, pace și lumină pentru ${countryShort}!`;
+    case 'el':
+      return `${cleanLocal} Χρόνια πολλά με ειρήνη, αγάπη και γαλήνη σε όλο τον κόσμο!`;
+    case 'hu':
+      return `${cleanLocal} Békés, áldott ünnepeket és harmóniát kívánunk!`;
+    case 'sk':
+      return `${cleanLocal} Pokojné a radostné Vianoce plné mieru!`;
+    case 'hr':
+      return `${cleanLocal} Želimo vam mir, radost i blagoslovljene blagdane!`;
+    case 'ru':
+      return `${cleanLocal} Счастливого Рождества, добра, тепла и мира каждому дому!`;
+    case 'tr':
+      return `${cleanLocal} Tüm dünyaya ve denizlere barış, huzur ve mutluluk diliyoruz!`;
+    case 'ar':
+      return `${cleanLocal}، نتمنى السلام والمحبة والطمأنينة لكل العائلات وجميع البحار.`;
+    case 'th':
+      return `${cleanLocal} ขอให้ทุกท่านมีความสุขและสันติภาพตลอดไป`;
+    case 'vi':
+      return `${cleanLocal} Chúc mọi gia đình tràn ngập bình an, hạnh phúc và yêu thương!`;
+    case 'id':
+      return `${cleanLocal} Semoga damai, sukacita, dan harmoni menyertai seluruh negeri dan lautan!`;
+    case 'ms':
+      return `${cleanLocal} Semoga keamanan, kasih sayang dan kesejahteraan meliputi seluruh dunia!`;
+    case 'ko':
+      return `${cleanLocal}! 온 세상에 따뜻한 평화와 기쁨이 가득하기를 기원합니다.`;
+    case 'ja':
+      return `${cleanLocal} 皆様に温かい平和と喜びが訪れますように。`;
+    case 'hi':
+      return `${cleanLocal} पूरे विश्व और महासागरों में सदा शांति, प्रेम और आनंद बना रहे।`;
+    case 'bn':
+      return `${cleanLocal} পৃথিবী ও সমুদ্র জুড়ে শান্তি ও আনন্দ ছড়িয়ে পড়ুক।`;
+    case 'ur':
+      return `${cleanLocal}، دنیا بھر میں امن، محبت اور خوشحالی قائم رہے۔`;
+    case 'sw':
+      return `${cleanLocal} Tunawatakia amani, upendo na furaha tele!`;
+    case 'et':
+      return `${cleanLocal} Rahu ja rõõmu kogu maailmale!`;
+    case 'lv':
+      return `${cleanLocal} Mieru, siltumu un prieku ikvienai ģimenei!`;
+    case 'lt':
+      return `${cleanLocal} Ramybės, šilumos ir džiaugsmo visam pasauliui!`;
+    default:
+      return `Merry Christmas to ${countryShort}! Santa Claus and the Formosan Bear send warm wishes of peace, joy, and ocean harmony.`;
+  }
+}
+
+// Great-circle angular distance in radians between two geographic coordinates
+function geoAngleRad(a, b) {
+  const toR = Math.PI / 180;
+  const lat1 = a.lat * toR, lat2 = b.lat * toR;
+  const dLon = (b.lon - a.lon) * toR;
+  const cosD = Math.sin(lat1) * Math.sin(lat2) + Math.cos(lat1) * Math.cos(lat2) * Math.cos(dLon);
+  return Math.acos(Math.max(-1, Math.min(1, cosD)));
+}
+
+// Geographically Coherent Year-Seeded Randomized Tour:
+// At each step, randomly selects among the K=3 geographically closest unvisited stops (with smooth cross-ocean transitions),
+// guaranteeing 100% coverage of EVERY country & region in a randomized annual order WITHOUT chaotic 15,000km cross-planet teleports!
+function buildGeodesicRandomizedChain(pool, startAnchor, rng, kNearest = 3) {
+  const remaining = [...pool];
+  // Pre-shuffle so ties are broken deterministically by the System Year PRNG
+  for (let i = remaining.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [remaining[i], remaining[j]] = [remaining[j], remaining[i]];
+  }
+
+  const ordered = [];
+  let cur = startAnchor;
+  while (remaining.length > 0) {
+    // Find K closest unvisited stops to `cur`
+    remaining.sort((a, b) => geoAngleRad(cur, a) - geoAngleRad(cur, b));
+    const k = Math.min(kNearest, remaining.length);
+    // Weighted random pick among top K neighbors so neighbouring countries form a natural, randomized daily ribbon!
+    const pickIdx = Math.floor(Math.pow(rng(), 1.35) * k);
+    const chosen = remaining.splice(pickIdx, 1)[0];
+    ordered.push(chosen);
+    cur = chosen;
+  }
+  return ordered;
+}
+
+// Build the unified 1-Year All-World Randomized Daily Itinerary synced to the visitor's real System Year (365 or 366 days)!
+function buildFull365WorldSchedule(targetYear = new Date().getFullYear()) {
+  const totalDays = getDaysInSystemYear(targetYear);
+  const rng = createYearSeededRng(targetYear);
   const combined = [];
 
-  // Map each hero waypoint + regional cluster into chronological 365-day slots (Day 1 Jan 1 -> Day 365 Dec 31)
   GLOBAL_WAYPOINTS.forEach((wp) => {
     combined.push({ ...wp, isHero3D: true });
   });
 
-  ADDITIONAL_WORLD_COUNTRIES.forEach(([nameEn, greetingLocal, lat, lon, flagCode, voiceLang, voiceText], i) => {
+  ADDITIONAL_WORLD_COUNTRIES_AND_REGIONS.forEach(([nameEn, greetingLocal, lat, lon, flagCode, voiceLang], i) => {
+    const countryShort = nameEn.split('·')[0].trim();
     combined.push({
       id: `world_nation_${i}_${flagCode}`,
       type: 'country',
       isHero3D: false,
       nameEn,
       nameLocal: greetingLocal,
-      regionEn: '365-Day Global Peace Tour',
+      regionEn: `${targetYear} Daily Global Route`,
       lat,
       lon,
       flagCode,
       landmarkId: 'peace_tower',
-      landmarkNameEn: `${nameEn.split('·')[0].trim()} Peace Plaza & Waving Flag`,
+      landmarkNameEn: `${countryShort} Peace Plaza & National Flag`,
       greetingLocal,
-      greetingEn: '365-Day Eternal Global Peace Blessing',
-      voiceText,
+      greetingEn: `Wishing ${countryShort} Peace, Joy & Ocean Harmony in ${targetYear}`,
+      voiceText: buildNativeVoiceGreeting(countryShort, greetingLocal, voiceLang),
       voiceLang,
       marineFirework: ['dolphin', 'whale', 'jellyfish', 'seahorse'][i % 4],
       colors: ['#ef4444', '#fde047', '#38bdf8', '#4ade80']
     });
   });
 
-  // Sort countries cleanly between Rovaniemi Start (first) and Rovaniemi Return (last) by nearest angular position along hero route!
-  const startWp = combined.find((w) => w.id === 'rovaniemi_start');
-  const endWp = combined.find((w) => w.id === 'rovaniemi_return');
-  const middle = combined.filter((w) => w.id !== 'rovaniemi_start' && w.id !== 'rovaniemi_return');
+  const startWp = { ...combined.find((w) => w.id === 'rovaniemi_start'), flagCode: 'fi' };
+  const endWp = { ...combined.find((w) => w.id === 'rovaniemi_return'), flagCode: 'fi' };
+  const middlePool = combined.filter((w) => w.id !== 'rovaniemi_start' && w.id !== 'rovaniemi_return');
 
-  const heroes = GLOBAL_WAYPOINTS.filter((w) => w.id !== 'rovaniemi_start' && w.id !== 'rovaniemi_return');
-  middle.forEach((item) => {
-    const heroIdx = heroes.findIndex((h) => h.id === item.id);
-    if (heroIdx >= 0) {
-      item._sortOrder = heroIdx;
-    } else {
-      let bestIdx = 0;
-      let bestDist = Infinity;
-      heroes.forEach((h, idx) => {
-        const d = Math.hypot(h.lat - item.lat, h.lon - item.lon);
-        if (d < bestDist) { bestDist = d; bestIdx = idx; }
+  // Pass 1: Geodesic Randomized World Odyssey visiting EVERY SINGLE ONE of the ~231 unique countries, territories, cathedrals & oceans!
+  const tourPass1 = buildGeodesicRandomizedChain(middlePool, startWp, rng, 3);
+
+  // Pass 2: Smooth Geodesic Randomized Autumn/Winter Festive Loop for remaining calendar days up to (totalDays - 2) -> back to Rovaniemi!
+  const neededMiddle = totalDays - 2;
+  const dailyMiddle = [...tourPass1];
+  if (dailyMiddle.length < neededMiddle) {
+    const extraNeed = neededMiddle - dailyMiddle.length;
+    const landPool = seededShuffle(middlePool.filter((w) => w.type !== 'ocean'), rng).slice(0, extraNeed);
+    const lastPass1 = dailyMiddle[dailyMiddle.length - 1] || startWp;
+    const smoothPass2 = buildGeodesicRandomizedChain(landPool, lastPass1, rng, 3);
+    smoothPass2.forEach((base, idx) => {
+      dailyMiddle.push({
+        ...base,
+        id: `${base.id}_encore_${idx + 1}`,
+        regionEn: `${targetYear} Global Peace Odyssey`
       });
-      item._sortOrder = bestIdx + 0.15 + (Math.atan2(item.lat - heroes[bestIdx].lat, item.lon - heroes[bestIdx].lon) / (Math.PI * 4));
-    }
-  });
+    });
+  } else if (dailyMiddle.length > neededMiddle) {
+    dailyMiddle.length = neededMiddle;
+  }
 
-  middle.sort((a, b) => a._sortOrder - b._sortOrder);
-  const fullList = [startWp, ...middle, endWp];
+  const fullList = [startWp, ...dailyMiddle, endWp];
 
-  // Assign exact 365-Day Calendar Dates (Day 1 = Jan 1 .. Day 365 = Dec 31)!
-  const total = fullList.length;
+  // Assign exact 1-to-1 System-Year Calendar Dates (Day 1 = YYYY/01/01 .. Day 365/366 = YYYY/12/31)!
   fullList.forEach((stop, idx) => {
-    const u = idx / (total - 1);
+    const dayOfYear = idx + 1;
+    const u = idx / Math.max(1, fullList.length - 1);
     stop.progress365 = u;
-    const dayOfYear = Math.min(365, Math.max(1, Math.round(1 + u * 364)));
     stop.dayOfYear = dayOfYear;
-    const dateObj = new Date(Date.UTC(new Date().getUTCFullYear(), 0, dayOfYear));
-    stop.monthDayStr = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-    stop.monthDayZh = `${dateObj.getUTCMonth() + 1}月${dateObj.getUTCDate()}日`;
+    const dateObj = new Date(targetYear, 0, dayOfYear);
+    const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const dd = String(dateObj.getDate()).padStart(2, '0');
+    stop.scheduledYear = targetYear;
+    stop.ymdStr = `${targetYear}/${mm}/${dd}`;
+    stop.monthDayStr = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    stop.monthDayZh = `${dateObj.getMonth() + 1}月${dateObj.getDate()}日`;
   });
 
   return fullList;
 }
 
-// Computes Today + Next 7 Days (Weekly Forecast "一周的預報") from current progress u (0..1)!
-function computeSevenDayForecast(full365List, currentProgress) {
-  const currentDay = 1 + (((currentProgress % 1) + 1) % 1) * 364;
+// Finds the exact scheduled stop for any [0..1) annual progress
+function findScheduledStopAtProgress(full365List, progress01) {
+  const u = ((progress01 % 1) + 1) % 1;
+  let best = full365List[0];
+  let bestDiff = Infinity;
+  for (const st of full365List) {
+    const d = Math.abs(st.progress365 - u);
+    if (d < bestDiff) { bestDiff = d; best = st; }
+  }
+  return best;
+}
+
+// Computes Today + Next 7 Days strictly from the visitor's real System Clock (new Date())!
+function computeSevenDayForecast(full365List, _unusedProgress = null, baseDate = new Date()) {
   const forecast = [];
-
   for (let offset = 0; offset <= 7; offset++) {
-    let targetDay = currentDay + offset;
-    let yearWrap = false;
-    if (targetDay > 365) {
-      targetDay -= 365;
-      yearWrap = true;
-    }
-    // Find nearest stop to targetDay
-    let bestStop = full365List[0];
-    let bestDiff = Infinity;
-    for (const st of full365List) {
-      const d = Math.abs(st.dayOfYear - targetDay);
-      if (d < bestDiff) {
-        bestDiff = d;
-        bestStop = st;
-      }
-    }
+    const dObj = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + offset, 12, 0, 0);
+    const stCal = getSystemCalendarState(dObj);
+    const bestStop = findScheduledStopAtProgress(full365List, stCal.progress);
 
-    const dObj = new Date(Date.UTC(new Date().getUTCFullYear() + (yearWrap ? 1 : 0), 0, Math.round(targetDay)));
-    const dateLabel = dObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+    const mm = String(dObj.getMonth() + 1).padStart(2, '0');
+    const dd = String(dObj.getDate()).padStart(2, '0');
     forecast.push({
       dayOffset: offset,
-      dayNumber: Math.round(targetDay),
-      dateLabel,
+      year: stCal.year,
+      dayNumber: stCal.dayOfYear,
+      totalDays: stCal.totalDays,
+      ymdStr: `${stCal.year}/${mm}/${dd}`,
+      dateLabel: `${stCal.year}/${mm}/${dd}`,
+      dateLabelEn: `${dObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${stCal.year}`,
       stop: bestStop
     });
   }
@@ -4190,6 +4601,35 @@ function createFloodCutout(url, rect = [0, 0, 1, 1], outW = 512, outH = 512) {
   return entry;
 }
 
+const _canvasYearPtsCache = new Map();
+function sampleCanvasYear2D(yearStr = String(new Date().getFullYear())) {
+  if (_canvasYearPtsCache.has(yearStr)) return _canvasYearPtsCache.get(yearStr);
+  const W = 340, H = 90;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 60px "Plus Jakarta Sans", "Arial", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(yearStr).split('').join(' '), W * 0.5, H * 0.52);
+  const pts = [];
+  try {
+    const d = ctx.getImageData(0, 0, W, H).data;
+    for (let y = 2; y < H - 2; y += 3) {
+      for (let x = 2; x < W - 2; x += 3) {
+        if (d[(y * W + x) * 4 + 3] > 145) {
+          pts.push([((x / W) - 0.5) * 280, ((y / H) - 0.5) * 76]);
+        }
+      }
+    }
+  } catch (e) {}
+  _canvasYearPtsCache.set(yearStr, pts);
+  return pts;
+}
+
 function sampleMarine2D(kind, count = 130) {
   const pts = [];
   for (let i = 0; i < count; i++) {
@@ -4262,15 +4702,58 @@ class Canvas3DWorldEngine {
     this.targetLat = 36.0;
     this.targetAlt = 19500000;
 
-    // Preload High-Res NASA Earth Equirectangular Map + Night Lights (NO crossOrigin so it works on file:/// & any network!)
+    // Preload High-Res NASA Earth Equirectangular Map + Night Lights (with pixel sampler for 0.000° spherical projection!)
     this.earthTex = new Image();
+    this.earthTex.crossOrigin = 'anonymous';
     this.earthReady = false;
-    this.earthTex.onload = () => { this.earthReady = true; };
+    this.earthPixels = null;
+    this.earthNightPixels = null;
+    this._raySphereCanvas = document.createElement('canvas');
+    this._raySphereCanvas.width = this._raySphereCanvas.height = 240;
+    this._raySphereCtx = this._raySphereCanvas.getContext('2d');
+    this._raySphereImgData = this._raySphereCtx.createImageData(240, 240);
+    this._lastRayKey = '';
+
+    this.earthTex.onload = () => {
+      this.earthReady = true;
+      try {
+        const sc = document.createElement('canvas');
+        sc.width = 720; sc.height = 360;
+        const sctx = sc.getContext('2d', { willReadFrequently: true });
+        sctx.drawImage(this.earthTex, 0, 0, 720, 360);
+        this.earthPixels = sctx.getImageData(0, 0, 720, 360).data;
+        this._lastRayKey = '';
+      } catch (e) {}
+    };
+    this.earthTex.onerror = () => {
+      // Retry without crossOrigin if opened directly via file:///
+      if (this.earthTex.crossOrigin) {
+        this.earthTex.crossOrigin = null;
+        this.earthTex.src = 'https://unpkg.com/three-globe@2.31.0/example/img/earth-blue-marble.jpg';
+      }
+    };
     this.earthTex.src = 'https://unpkg.com/three-globe@2.31.0/example/img/earth-blue-marble.jpg';
 
     this.earthNightTex = new Image();
+    this.earthNightTex.crossOrigin = 'anonymous';
     this.earthNightReady = false;
-    this.earthNightTex.onload = () => { this.earthNightReady = true; };
+    this.earthNightTex.onload = () => {
+      this.earthNightReady = true;
+      try {
+        const sc = document.createElement('canvas');
+        sc.width = 720; sc.height = 360;
+        const sctx = sc.getContext('2d', { willReadFrequently: true });
+        sctx.drawImage(this.earthNightTex, 0, 0, 720, 360);
+        this.earthNightPixels = sctx.getImageData(0, 0, 720, 360).data;
+        this._lastRayKey = '';
+      } catch (e) {}
+    };
+    this.earthNightTex.onerror = () => {
+      if (this.earthNightTex.crossOrigin) {
+        this.earthNightTex.crossOrigin = null;
+        this.earthNightTex.src = 'https://unpkg.com/three-globe@2.31.0/example/img/earth-night.jpg';
+      }
+    };
     this.earthNightTex.src = 'https://unpkg.com/three-globe@2.31.0/example/img/earth-night.jpg';
 
     this.tileCache = new Map();
@@ -4387,11 +4870,53 @@ class Canvas3DWorldEngine {
     return rec;
   }
 
-  // 3D Spherical Projection: converts (lon, lat, altMeters) -> screen { x, y, z, visible }
+  // Shared Open-Stage Center: shifts globe & landmarks rightward on desktop when left HUD card is open so NOTHING is hidden behind the card!
+  _getStageCenter(W, H) {
+    const cardHidden = document.body.classList.contains('focus-mode') ||
+      document.getElementById('waypointCard')?.classList.contains('hidden');
+    const xRatio = (!cardHidden && window.innerWidth >= 900) ? 0.575 : 0.50;
+    return { cx: W * xRatio, cy: H * 0.51 };
+  }
+
+  _getMercatorParams() {
+    const zoom = Math.max(5, Math.min(17, Math.round(Math.log2(38000000 / Math.max(350, this.camAlt)))));
+    const n = 1 << zoom;
+    const centerTileX = ((this.camLon + 180) / 360) * n;
+    const latRad = Math.max(-84, Math.min(84, this.camLat)) * DEG2RAD;
+    const centerTileY = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
+    const tilePx = 256 * this.dpr * Math.pow(2, Math.log2(38000000 / Math.max(350, this.camAlt)) - zoom) * 0.42;
+    return { zoom, n, centerTileX, centerTileY, tilePx };
+  }
+
+  // Exact 3D Spherical / Web-Mercator Unified Projection: 0.000px drift against BOTH Spherical Earth AND <350km Esri Satellite Tiles!
   _projectGeo(lon, lat, altMeters, W, H) {
+    const { cx, cy } = this._getStageCenter(W, H);
+    const globePx = (Math.min(W, H) * 0.37) * (19500000 / Math.max(900, this.camAlt));
+
+    if (this.camAlt < 350000) {
+      const { n, centerTileX, centerTileY, tilePx } = this._getMercatorParams();
+      let dLon = lon - this.camLon;
+      if (dLon > 180) dLon -= 360;
+      if (dLon < -180) dLon += 360;
+      const adjLon = this.camLon + dLon;
+      const ptTileX = ((adjLon + 180) / 360) * n;
+      const ptLatRad = Math.max(-84, Math.min(84, lat)) * DEG2RAD;
+      const ptTileY = ((1 - Math.log(Math.tan(ptLatRad) + 1 / Math.cos(ptLatRad)) / Math.PI) / 2) * n;
+      const metersPerPixel = (40075016.686 * Math.cos(ptLatRad)) / (n * tilePx);
+      const altPx = altMeters / Math.max(0.5, metersPerPixel);
+      const sx = cx + (ptTileX - centerTileX) * tilePx;
+      const sy = cy + (ptTileY - centerTileY) * tilePx - altPx * 0.35;
+      return {
+        x: sx,
+        y: sy,
+        z: 1.0,
+        globePx,
+        visible: sx > -W && sx < W * 2 && sy > -H && sy < H * 2
+      };
+    }
+
     const earthR = 6371000;
     const rRatio = (earthR + altMeters) / earthR;
-    const globePx = (Math.min(W, H) * 0.37) * (19500000 / Math.max(900, this.camAlt));
 
     const dLon = (lon - this.camLon) * DEG2RAD;
     const latR = lat * DEG2RAD;
@@ -4408,8 +4933,8 @@ class Canvas3DWorldEngine {
     const vz = rRatio * (sinCam * sinLat + cosCam * cosLat * cosDLon);
 
     return {
-      x: W * 0.5 + vx * globePx,
-      y: H * 0.52 - vy * globePx,
+      x: cx + vx * globePx,
+      y: cy - vy * globePx,
       z: vz,
       globePx,
       visible: vz > 0.05
@@ -4485,14 +5010,33 @@ class Canvas3DWorldEngine {
     };
   }
 
+  setAnnualRandomizedRoute(full365Stops) {
+    if (!full365Stops || full365Stops.length < 2) return;
+    this._activeRouteStops = full365Stops;
+    const N = Math.max(1, full365Stops.length - 1);
+    full365Stops.forEach((wp, idx) => {
+      wp.curveU = idx / N;
+    });
+  }
+
+  presentDynamicCountryStop(stop) {
+    if (!stop || stop.type === 'ocean') return;
+    if (!this._visitedDynamicStops) this._visitedDynamicStops = [];
+    if (!this._visitedDynamicStops.find((s) => s.id === stop.id)) {
+      this._visitedDynamicStops.push(stop);
+      if (this._visitedDynamicStops.length > 20) this._visitedDynamicStops.shift();
+    }
+  }
+
   getSleighGeoAtProgress(uRaw) {
+    const routeList = this._activeRouteStops || this.waypoints;
     const u = ((uRaw % 1) + 1) % 1;
-    const N = this.waypoints.length - 1;
+    const N = Math.max(1, routeList.length - 1);
     const f = u * N;
     const i0 = Math.min(N - 1, Math.floor(f));
     const t = f - i0;
-    const a = this.waypoints[i0];
-    const b = this.waypoints[i0 + 1];
+    const a = routeList[i0];
+    const b = routeList[i0 + 1];
     let dLon = b.lon - a.lon;
     if (dLon > 180) dLon -= 360;
     if (dLon < -180) dLon += 360;
@@ -4524,6 +5068,17 @@ class Canvas3DWorldEngine {
         rainbow,
         audioEngine: idx === 0 ? audioEngine : null
       });
+    });
+
+    // Grand Center Sky-Bursting System Year Rocket (e.g. "2026" read dynamically from system clock)!
+    this.rockets.push({
+      lon: wp.lon,
+      lat: wp.lat,
+      elapsed: 0,
+      duration: 0.88,
+      yearText: String(new Date().getFullYear()),
+      rainbow,
+      audioEngine: null
     });
   }
 
@@ -4664,8 +5219,7 @@ class Canvas3DWorldEngine {
 
   _drawSphericalGlobe(ctx, W, H, elapsed) {
     const globePx = (Math.min(W, H) * 0.37) * (19500000 / Math.max(900, this.camAlt));
-    const cx = W * 0.5;
-    const cy = H * 0.52;
+    const { cx, cy } = this._getStageCenter(W, H);
 
     // 1. Deep Starry Cosmos / Daylight Sky Background
     const bgGrad = ctx.createRadialGradient(cx, cy, globePx * 0.2, cx, cy, Math.max(W, H) * 0.85);
@@ -4689,12 +5243,7 @@ class Canvas3DWorldEngine {
 
     // 2. When zoomed down to < 350 km, render High-Resolution Esri World Imagery Satellite Slippy Tiles!
     if (this.camAlt < 350000) {
-      const zoom = Math.max(5, Math.min(17, Math.round(Math.log2(38000000 / Math.max(350, this.camAlt)))));
-      const n = 1 << zoom;
-      const centerTileX = ((this.camLon + 180) / 360) * n;
-      const latRad = Math.max(-84, Math.min(84, this.camLat)) * DEG2RAD;
-      const centerTileY = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
-      const tilePx = 256 * this.dpr * Math.pow(2, Math.log2(38000000 / Math.max(350, this.camAlt)) - zoom) * 0.42;
+      const { zoom, centerTileX, centerTileY, tilePx } = this._getMercatorParams();
       const cols = Math.ceil(W / tilePx) + 2;
       const rows = Math.ceil(H / tilePx) + 2;
       const baseTx = Math.floor(centerTileX);
@@ -4747,67 +5296,83 @@ class Canvas3DWorldEngine {
     ctx.fillStyle = oceanGrad;
     ctx.fillRect(cx - globePx, cy - globePx, globePx * 2, globePx * 2);
 
-    // Map NASA Blue Marble equirectangular texture seamlessly across ±180° dateline!
-    if (this.earthReady) {
-      const iw = this.earthTex.naturalWidth;
-      const ih = this.earthTex.naturalHeight;
-      const strips = 48;
-      const lonSpan = 160;
-      const uSpan = lonSpan / 360;
-      let texUCenter = ((this.camLon + 180) / 360) % 1;
-      if (texUCenter < 0) texUCenter += 1;
-      let uStart = (texUCenter - uSpan * 0.5) % 1;
-      if (uStart < 0) uStart += 1;
+    // Exact Inverse-Orthographic 3D Spherical Raycaster (0.000° error vs _projectGeo across all continents & poles!)
+    if (this.earthPixels) {
+      const qLon = Math.round(this.camLon * 12) / 12;
+      const qLat = Math.round(this.camLat * 12) / 12;
+      const rayKey = `${qLon}_${qLat}_${this.isDayMode ? 1 : 0}_${Boolean(this.earthNightPixels)}`;
+      if (this._lastRayKey !== rayKey) {
+        this._lastRayKey = rayKey;
+        const S = 240;
+        const half = S * 0.5;
+        const out = this._raySphereImgData.data;
+        const src = this.earthPixels;
+        const nSrc = (!this.isDayMode && this.earthNightPixels) ? this.earthNightPixels : null;
+        const camLatR = this.camLat * DEG2RAD;
+        const cosCam = Math.cos(camLatR);
+        const sinCam = Math.sin(camLatR);
+        const camLonR = this.camLon * DEG2RAD;
+        const invPi = 1 / Math.PI;
+        const inv2Pi = 1 / (Math.PI * 2);
 
-      for (let s = 0; s < strips; s++) {
-        const v0 = s / strips;
-        const v1 = (s + 1) / strips;
-        const ny = 1 - (v0 + v1);
-        if (Math.abs(ny) >= 0.998) continue;
-        const chordHalf = Math.sqrt(Math.max(0, 1 - ny * ny));
-        const latDeg = Math.asin(ny) * RAD2DEG + this.camLat * 0.65;
-        if (latDeg < -89 || latDeg > 89) continue;
+        for (let py = 0; py < S; py++) {
+          const ny = (half - (py + 0.5)) / half;
+          const ny2 = ny * ny;
+          for (let px = 0; px < S; px++) {
+            const nx = ((px + 0.5) - half) / half;
+            const r2 = nx * nx + ny2;
+            const oi = (py * S + px) * 4;
+            if (r2 > 1.0) {
+              out[oi + 3] = 0;
+              continue;
+            }
+            const nz = Math.sqrt(1.0 - r2);
+            const sinLat = cosCam * ny + sinCam * nz;
+            const ez = -sinCam * ny + cosCam * nz;
+            const latR = Math.asin(sinLat < -1 ? -1 : (sinLat > 1 ? 1 : sinLat));
+            let lonR = camLonR + Math.atan2(nx, ez);
+            let u = (lonR * inv2Pi + 0.5) % 1.0;
+            if (u < 0) u += 1.0;
+            const v = 0.5 - latR * invPi;
 
-        const texV = (90 - latDeg) / 180;
-        const sy = Math.max(0, Math.min(ih - 2, texV * ih));
-        const sh = Math.max(2, ih / strips);
-        const fullDx = cx - chordHalf * globePx;
-        const fullDw = chordHalf * globePx * 2;
-        const dy = cy + (v0 * 2 - 1) * globePx;
-        const dh = ((v1 - v0) * 2) * globePx + 1.4;
+            const tx = Math.min(719, Math.max(0, (u * 720) | 0));
+            const ty = Math.min(359, Math.max(0, (v * 360) | 0));
+            const si = (ty * 720 + tx) * 4;
 
-        const blitSegment = (srcU, fracStart, fracWidth) => {
-          const sx = srcU * iw;
-          const sw = Math.max(1, fracWidth * uSpan * iw);
-          const dx = fullDx + fracStart * fullDw;
-          const dw = fracWidth * fullDw + 0.6;
-          ctx.drawImage(this.earthTex, sx, sy, sw, sh, dx, dy, dw, dh);
-          if (!this.isDayMode && this.earthNightReady) {
-            ctx.globalCompositeOperation = 'screen';
-            ctx.globalAlpha = 0.72;
-            ctx.drawImage(this.earthNightTex, sx, sy, sw, sh, dx, dy, dw, dh);
-            ctx.globalAlpha = 1.0;
-            ctx.globalCompositeOperation = 'source-over';
+            let r = src[si], g = src[si + 1], b = src[si + 2];
+            if (nSrc) {
+              // Screen-blend night city lights on night mode!
+              const nr = nSrc[si] * 0.85, ng = nSrc[si + 1] * 0.82, nb = nSrc[si + 2] * 0.72;
+              r = 255 - ((255 - r * 0.78) * (255 - nr)) / 255;
+              g = 255 - ((255 - g * 0.80) * (255 - ng)) / 255;
+              b = 255 - ((255 - b * 0.86) * (255 - nb)) / 255;
+            }
+            out[oi] = r;
+            out[oi + 1] = g;
+            out[oi + 2] = b;
+            out[oi + 3] = 255;
           }
-        };
-
-        if (uStart + uSpan <= 1.0) {
-          blitSegment(uStart, 0, 1.0);
-        } else {
-          const firstSpan = 1.0 - uStart;
-          const frac1 = firstSpan / uSpan;
-          blitSegment(uStart, 0, frac1);
-          blitSegment(0, frac1, 1.0 - frac1);
         }
+        this._raySphereCtx.putImageData(this._raySphereImgData, 0, 0);
       }
+      ctx.drawImage(this._raySphereCanvas, cx - globePx, cy - globePx, globePx * 2, globePx * 2);
     } else {
-      // Instant zero-latency procedural graticule & continents while NASA Blue Marble downloads
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.18)';
+      // Instant zero-latency procedural graticule while NASA Blue Marble downloads (or file:/// fallback)
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.22)';
       ctx.lineWidth = 1.2 * this.dpr;
       for (let lat = -60; lat <= 60; lat += 30) {
         ctx.beginPath();
         let st = false;
         for (let lon = -180; lon <= 180; lon += 8) {
+          const p = this._projectGeo(lon, lat, 0, W, H);
+          if (p.visible) { st ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); st = true; } else st = false;
+        }
+        ctx.stroke();
+      }
+      for (let lon = -180; lon < 180; lon += 30) {
+        ctx.beginPath();
+        let st = false;
+        for (let lat = -75; lat <= 75; lat += 8) {
           const p = this._projectGeo(lon, lat, 0, W, H);
           if (p.visible) { st ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); st = true; } else st = false;
         }
@@ -4905,15 +5470,13 @@ class Canvas3DWorldEngine {
     // 2. Render 3D Spherical Earth or High-Res Esri Satellite Street Tiles!
     this._drawSphericalGlobe(ctx, W, H, elapsed);
 
-    // 3. Draw 3-Tier Global Peace Route:
-    //    Tier 3 (Background Segments): Muted dashed orbit
-    //    Tier 2 (Active Leg Current -> Next): Radiant solid gold-emerald corridor
-    //    Tier 1 (Current Stop & Next Stop): Distinct double-halo beacons!
+    // 3. Draw 3-Tier Global Peace Route (Synced to the Active 365-Day Geodesic Randomized Schedule!):
+    const activeRoute = this._activeRouteStops || this.waypoints;
     ctx.save();
     ctx.beginPath();
     let prevVis = false;
-    for (let i = 0; i < this.waypoints.length; i++) {
-      const wp = this.waypoints[i];
+    for (let i = 0; i < activeRoute.length; i++) {
+      const wp = activeRoute[i];
       const p = this._projectGeo(wp.lon, wp.lat, 12000, W, H);
       if (p.visible) {
         prevVis ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y);
@@ -4922,16 +5485,18 @@ class Canvas3DWorldEngine {
         prevVis = false;
       }
     }
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.36)';
-    ctx.lineWidth = 1.9 * this.dpr;
-    ctx.setLineDash([7, 7]);
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.30)';
+    ctx.lineWidth = 1.6 * this.dpr;
+    ctx.setLineDash([6, 6]);
     ctx.stroke();
 
-    // Tier 2: Highlighted Active Segment (Current Station -> Next Station)
+    // Tier 2: Highlighted Active Segment (Current Scheduled Stop -> Next Scheduled Stop)
+    const uClamped = ((routeProgress % 1) + 1) % 1;
+    const rIdx = Math.min(activeRoute.length - 2, Math.max(0, Math.floor(uClamped * (activeRoute.length - 1))));
+    const wpCur = activeRoute[rIdx];
+    const wpNxt = activeRoute[rIdx + 1];
     const curIdx = Math.max(0, Math.min(this.waypoints.length - 2, this.activeStationIdx));
     const nextIdx = (curIdx + 1) % (this.waypoints.length - 1);
-    const wpCur = this.waypoints[curIdx];
-    const wpNxt = this.waypoints[nextIdx];
     if (wpCur && wpNxt) {
       ctx.setLineDash([]);
       ctx.beginPath();
@@ -4949,7 +5514,7 @@ class Canvas3DWorldEngine {
           segStarted = false;
         }
       }
-      ctx.strokeStyle = '#fde047';
+      ctx.strokeStyle = '#34d399';
       ctx.lineWidth = 4.2 * this.dpr;
       ctx.stroke();
     }
@@ -5002,7 +5567,26 @@ class Canvas3DWorldEngine {
       }
     });
 
-    // 4B. Render User's Personal GPS Arrival Plaza & Waving Flag when GPS Instant Santa is summoned!
+    // 4C. Render Waving National Flags for All Recently Passed Countries along the Daily Randomized Route!
+    if (this._visitedDynamicStops) {
+      for (const ds of this._visitedDynamicStops) {
+        const dp = this._projectGeo(ds.lon, ds.lat, 0, W, H);
+        if (!dp.visible || dp.x < -200 || dp.x > W + 200 || dp.y < -200 || dp.y > H + 200) continue;
+        const fCode = ds.flagCode || NeuralVoiceEngine.getFlagCode(ds);
+        const fObj = this._getFlagImg(fCode);
+        if (fObj && fObj.ready) {
+          const fw = 26 * this.dpr;
+          const fh = 18 * this.dpr;
+          ctx.drawImage(fObj.img, dp.x - fw * 0.5, dp.y - fh - 8 * this.dpr, fw, fh);
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 1.4 * this.dpr;
+          ctx.strokeRect(dp.x - fw * 0.5, dp.y - fh - 8 * this.dpr, fw, fh);
+        }
+        if (this.camAlt < 450000 && !ds.isHero3D) {
+          this._draw3DLandmarkDiorama(ctx, dp, 'gothic_cathedral', fCode, false, elapsed);
+        }
+      }
+    }
     if (this.userGpsPin && this.camAlt < 900000) {
       const gp = this._projectGeo(this.userGpsPin.lon, this.userGpsPin.lat, 0, W, H);
       if (gp.visible) {
@@ -5067,35 +5651,62 @@ class Canvas3DWorldEngine {
       ctx.restore();
     }
 
-    // 6. Rising Ground-to-Sky Pyrotechnic Rockets & 7-Color Marine Fireworks!
+    // 6. Rising Ground-to-Sky Pyrotechnic Rockets, System-Year Sky Writing ("2026") & 7-Color Marine Fireworks!
     for (let r = this.rockets.length - 1; r >= 0; r--) {
       const rk = this.rockets[r];
       rk.elapsed += dt;
       const t = Math.min(1, rk.elapsed / rk.duration);
       const baseP = this._projectGeo(rk.lon, rk.lat, 0, W, H);
       if (baseP.visible) {
-        const curY = baseP.y - t * 185 * this.dpr;
+        const isClose = this.camAlt < 25000;
+        const marineLeftShift = (!rk.yearText && isClose) ? (-155 * this.dpr) : 0;
+        const yearClearSkyX = rk.yearText
+          ? baseP.x + (isClose ? 195 * this.dpr : 0)
+          : (baseP.x + marineLeftShift);
+        const apexPx = (rk.yearText ? 235 : 175) * this.dpr;
+        const curY = baseP.y - t * apexPx;
         ctx.strokeStyle = '#fef08a';
-        ctx.lineWidth = 2.4 * this.dpr;
+        ctx.lineWidth = (rk.yearText ? 3.2 : 2.4) * this.dpr;
         ctx.beginPath();
-        ctx.moveTo(baseP.x, curY + 24 * this.dpr);
-        ctx.lineTo(baseP.x, curY);
+        ctx.moveTo(yearClearSkyX, curY + 24 * this.dpr);
+        ctx.lineTo(yearClearSkyX, curY);
         ctx.stroke();
 
         if (t >= 1) {
           if (rk.audioEngine) rk.audioEngine.playFireworkExplosionBoom();
-          const pts = sampleMarine2D(rk.shape, 115);
-          pts.forEach(([px, py], pi) => {
-            this.sparks.push({
-              x: baseP.x,
-              y: curY,
-              vx: px * 102 * this.dpr,
-              vy: py * 102 * this.dpr,
-              col: rk.rainbow[pi % rk.rainbow.length],
-              life: 0,
-              maxLife: 2.5
+          if (rk.yearText) {
+            const yPts = sampleCanvasYear2D(rk.yearText);
+            yPts.forEach(([ox, oy], pi) => {
+              this.sparks.push({
+                cx: yearClearSkyX,
+                cy: curY,
+                ox: ox * this.dpr,
+                oy: oy * this.dpr,
+                x: yearClearSkyX,
+                y: curY,
+                vx: 0,
+                vy: 0,
+                col: pi % 6 === 0 ? rk.rainbow[pi % rk.rainbow.length] : (pi % 2 === 0 ? '#fde047' : '#fffbeb'),
+                life: 0,
+                maxLife: 4.5,
+                isYear: true
+              });
             });
-          });
+          } else {
+            const pts = sampleMarine2D(rk.shape, 115);
+            pts.forEach(([px, py], pi) => {
+              this.sparks.push({
+                x: yearClearSkyX,
+                y: curY,
+                vx: px * 102 * this.dpr,
+                vy: py * 102 * this.dpr,
+                col: rk.rainbow[pi % rk.rainbow.length],
+                life: 0,
+                maxLife: 2.5,
+                isYear: false
+              });
+            });
+          }
         }
       }
       if (t >= 1) this.rockets.splice(r, 1);
@@ -5103,20 +5714,32 @@ class Canvas3DWorldEngine {
 
     if (this.sparks.length > 0) {
       ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
       for (let i = this.sparks.length - 1; i >= 0; i--) {
         const s = this.sparks[i];
         s.life += dt;
-        s.vx *= Math.pow(0.22, dt);
-        s.vy = s.vy * Math.pow(0.22, dt) + 18 * this.dpr * dt;
-        s.x += s.vx * dt;
-        s.y += s.vy * dt;
         if (s.life >= s.maxLife) { this.sparks.splice(i, 1); continue; }
-        ctx.globalAlpha = Math.max(0, 1 - s.life / s.maxLife);
-        ctx.fillStyle = s.col;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, 2.9 * this.dpr, 0, Math.PI * 2);
-        ctx.fill();
+        if (s.isYear) {
+          const ease = 1 - Math.pow(1 - Math.min(1, s.life / 0.34), 3);
+          s.x = s.cx + s.ox * ease;
+          s.y = s.cy + s.oy * ease + s.life * 4 * this.dpr;
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = Math.max(0, 1 - Math.pow(s.life / s.maxLife, 1.8));
+          ctx.fillStyle = s.col;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, 1.85 * this.dpr, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.globalCompositeOperation = 'lighter';
+          s.vx *= Math.pow(0.22, dt);
+          s.vy = s.vy * Math.pow(0.22, dt) + 18 * this.dpr * dt;
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          ctx.globalAlpha = Math.max(0, 1 - Math.pow(s.life / s.maxLife, 1.6));
+          ctx.fillStyle = s.col;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, 2.7 * this.dpr, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.restore();
     }
@@ -5172,6 +5795,110 @@ function computeLocalBasisECEF(Cesium, lon, lat, height = 0) {
   return { origin, east, north, up, south, quat };
 }
 
+// Builds an organically tapered, sealed-tip, vertex-colored 3D Reindeer Antler Branch (Umber Burr -> Buckskin Beam -> Ivory Tip!)
+function buildTaperedAntlerBranch(curve, rStart, rEnd, tubularSegs = 16, radialSegs = 8) {
+  const pts = curve.getPoints(tubularSegs);
+  const frames = curve.computeFrenetFrames(tubularSegs, false);
+  const verts = [];
+  const norms = [];
+  const cols = [];
+  const indices = [];
+
+  const cBase = new THREE.Color('#7a5432');
+  const cMid = new THREE.Color('#cbb089');
+  const cTip = new THREE.Color('#f7f0e2');
+  const tmpCol = new THREE.Color();
+  const nVec = new THREE.Vector3();
+
+  for (let i = 0; i <= tubularSegs; i++) {
+    const u = i / tubularSegs;
+    const r = i === tubularSegs ? 0.004 : (rStart * Math.pow(1 - u, 0.68) + rEnd * u);
+    if (u < 0.25) {
+      tmpCol.lerpColors(cBase, cMid, u / 0.25);
+    } else {
+      tmpCol.lerpColors(cMid, cTip, (u - 0.25) / 0.75);
+    }
+
+    const N = frames.normals[i];
+    const B = frames.binormals[i];
+    const P = pts[i];
+
+    for (let j = 0; j <= radialSegs; j++) {
+      const th = (j / radialSegs) * Math.PI * 2;
+      const cosT = Math.cos(th);
+      const sinT = Math.sin(th);
+      nVec.set(
+        cosT * N.x + sinT * B.x,
+        cosT * N.y + sinT * B.y,
+        cosT * N.z + sinT * B.z
+      ).normalize();
+
+      verts.push(P.x + r * nVec.x, P.y + r * nVec.y, P.z + r * nVec.z);
+      norms.push(nVec.x, nVec.y, nVec.z);
+      cols.push(tmpCol.r, tmpCol.g, tmpCol.b);
+    }
+  }
+
+  const stride = radialSegs + 1;
+  for (let i = 0; i < tubularSegs; i++) {
+    for (let j = 0; j < radialSegs; j++) {
+      const a = i * stride + j;
+      const b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + (j + 1);
+      const d = i * stride + (j + 1);
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(norms, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  geo.setIndex(indices);
+  return geo;
+}
+
+// Evaluates exact GPU-identical morphed vertex position of a GLTF morph-target mesh in slot local space!
+const _morphTmpV = new THREE.Vector3();
+function evalMorphedClusterSlotPos(mesh, vertIndices, meshToSlotMat, outVec) {
+  outVec.set(0, 0, 0);
+  if (!mesh || !vertIndices || vertIndices.length === 0) return outVec;
+  const geom = mesh.geometry;
+  const posAttr = geom.attributes.position;
+  const morphPos = geom.morphAttributes && geom.morphAttributes.position;
+  const influences = mesh.morphTargetInfluences;
+  const isRel = geom.morphTargetsRelative !== false;
+
+  for (let k = 0; k < vertIndices.length; k++) {
+    const vi = vertIndices[k];
+    const bx = posAttr.getX(vi);
+    const by = posAttr.getY(vi);
+    const bz = posAttr.getZ(vi);
+    let x = bx, y = by, z = bz;
+
+    if (morphPos && influences) {
+      for (let m = 0; m < morphPos.length; m++) {
+        const w = influences[m];
+        if (!w) continue;
+        const mp = morphPos[m];
+        if (isRel) {
+          x += mp.getX(vi) * w;
+          y += mp.getY(vi) * w;
+          z += mp.getZ(vi) * w;
+        } else {
+          x += (mp.getX(vi) - bx) * w;
+          y += (mp.getY(vi) - by) * w;
+          z += (mp.getZ(vi) - bz) * w;
+        }
+      }
+    }
+    _morphTmpV.set(x, y, z).applyMatrix4(meshToSlotMat);
+    outVec.add(_morphTmpV);
+  }
+  outVec.multiplyScalar(1 / vertIndices.length);
+  return outVec;
+}
+
 function createRoundSparkTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
@@ -5184,6 +5911,41 @@ function createRoundSparkTexture() {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
+}
+
+// Samples crisp, wide-kerning 2D spark coordinates spelling out the 4-digit System Year (e.g. "2 0 2 6") for Sky-Bursting Year Fireworks!
+const _yearSparkCache = new Map();
+function sampleSystemYearSparkPoints(yearText = String(new Date().getFullYear())) {
+  if (_yearSparkCache.has(yearText)) return _yearSparkCache.get(yearText);
+  const W = 340, H = 92;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 62px "Plus Jakarta Sans", "Arial", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const spacedYear = String(yearText).split('').join(' ');
+  ctx.fillText(spacedYear, W * 0.5, H * 0.52);
+
+  const pts = [];
+  try {
+    const d = ctx.getImageData(0, 0, W, H).data;
+    for (let y = 2; y < H - 2; y += 3) {
+      for (let x = 2; x < W - 2; x += 3) {
+        const a = d[(y * W + x) * 4 + 3];
+        if (a > 145) {
+          const nx = ((x / W) - 0.5) * 4.4;
+          const ny = (0.5 - (y / H)) * 1.18;
+          pts.push([nx, ny]);
+        }
+      }
+    }
+  } catch (e) {}
+  _yearSparkCache.set(yearText, pts);
+  return pts;
 }
 
 // Cute 2D/3D Marine Firework Shapes (Dolphin, Whale, Jellyfish, Seahorse) in local meter sky space!
@@ -5417,12 +6179,17 @@ class CesiumThreeWorldEngine {
   flyToOuterSpaceFullEarth(lon = 42.0, lat = 36.0, duration = 2.2) {
     const Cesium = this.Cesium;
     this.expressFlight = null;
-    const safeLat = Math.min(44, lat);
+    const cardOpenDesktop = window.innerWidth >= 900 &&
+      !document.body.classList.contains('focus-mode') &&
+      !document.getElementById('waypointCard')?.classList.contains('hidden');
+    // Compensate for 360px left HUD card so the target country sits squarely in the open stage!
+    const framedLon = cardOpenDesktop && !this.isFallbackGlobe ? (lon - 11.0) : lon;
+    const safeLat = Math.max(-52, Math.min(46, lat));
     const effDur = this.reduceMotion ? 0.0 : duration;
     this._flightInProgress = effDur > 0.05;
     this._pendingSnapTarget = this._flightInProgress ? { kind: 'space', lon, lat: safeLat } : null;
     this.viewer.camera.flyTo({
-      destination: Cesium.Cartesian3.fromDegrees(lon, safeLat, 19500000),
+      destination: Cesium.Cartesian3.fromDegrees(framedLon, safeLat, 19500000),
       orientation: {
         heading: 0,
         pitch: Cesium.Math.toRadians(-90),
@@ -5522,6 +6289,9 @@ class CesiumThreeWorldEngine {
   _initCesiumGlobe(containerId, threeContainerId) {
     const Cesium = this.Cesium;
     Cesium.Ion.defaultAccessToken = '';
+    if (Cesium.CesiumWidget && Cesium.CesiumWidget.prototype) {
+      Cesium.CesiumWidget.prototype.showErrorPanel = function () {};
+    }
     this.isFallbackGlobe = false;
     this.cesiumAvailable = false;
 
@@ -5540,18 +6310,15 @@ class CesiumThreeWorldEngine {
     }
 
     try {
-      const esriSatellite = new Cesium.UrlTemplateImageryProvider({
+      const createEsriLayer = () => new Cesium.ImageryLayer(new Cesium.UrlTemplateImageryProvider({
         url: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
         maximumLevel: 19,
         credit: 'Esri World Imagery'
-      });
+      }));
 
-      this.viewer = new Cesium.Viewer(containerId, {
-        baseLayer: new Cesium.ImageryLayer(esriSatellite),
-        terrainProvider: new Cesium.EllipsoidTerrainProvider(),
-        skyAtmosphere: new Cesium.SkyAtmosphere(),
-        showRenderLoopErrors: false,
-        contextOptions: {
+      // Two-Tier Cesium Context Creation: Try WebGL2 first -> if driver/VRAM rejects 2nd WebGL2 context, retry WebGL1!
+      const cesiumContextTiers = [
+        {
           webgl: {
             alpha: false,
             depth: true,
@@ -5561,20 +6328,55 @@ class CesiumThreeWorldEngine {
             failIfMajorPerformanceCaveat: false
           }
         },
-        animation: false,
-        timeline: false,
-        baseLayerPicker: false,
-        geocoder: false,
-        homeButton: false,
-        sceneModePicker: false,
-        navigationHelpButton: false,
-        fullscreenButton: false,
-        infoBox: false,
-        selectionIndicator: false,
-        shouldAnimate: true,
-        requestRenderMode: false,
-        creditContainer: document.createElement('div')
-      });
+        {
+          requestWebgl1: true,
+          webgl: {
+            alpha: false,
+            depth: true,
+            stencil: false,
+            antialias: false,
+            powerPreference: 'low-power',
+            failIfMajorPerformanceCaveat: false
+          }
+        }
+      ];
+
+      let viewerCreated = null;
+      let lastViewerErr = null;
+      for (let cti = 0; cti < cesiumContextTiers.length; cti++) {
+        const cDivClean = document.getElementById(containerId);
+        if (cDivClean) cDivClean.innerHTML = '';
+        try {
+          viewerCreated = new Cesium.Viewer(containerId, {
+            baseLayer: createEsriLayer(),
+            terrainProvider: new Cesium.EllipsoidTerrainProvider(),
+            skyAtmosphere: new Cesium.SkyAtmosphere(),
+            showRenderLoopErrors: false,
+            contextOptions: cesiumContextTiers[cti],
+            animation: false,
+            timeline: false,
+            baseLayerPicker: false,
+            geocoder: false,
+            homeButton: false,
+            sceneModePicker: false,
+            navigationHelpButton: false,
+            fullscreenButton: false,
+            infoBox: false,
+            selectionIndicator: false,
+            shouldAnimate: true,
+            requestRenderMode: false,
+            creditContainer: document.createElement('div')
+          });
+          break;
+        } catch (vErr) {
+          lastViewerErr = vErr;
+          if (cDivClean) cDivClean.innerHTML = '';
+        }
+      }
+      if (!viewerCreated) {
+        throw lastViewerErr || new Error('Cesium Viewer WebGL context creation failed');
+      }
+      this.viewer = viewerCreated;
       this.viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 1.25);
 
       const scene = this.viewer.scene;
@@ -5606,14 +6408,14 @@ class CesiumThreeWorldEngine {
       this.waypoints.forEach((wp) => {
         routeDegrees.push(wp.lon, wp.lat, 18000);
       });
-      this.viewer.entities.add({
+      this.mainRouteEntity = this.viewer.entities.add({
         polyline: {
           positions: Cesium.Cartesian3.fromDegreesArrayHeights(routeDegrees),
-          width: 5,
+          width: 4,
           arcType: Cesium.ArcType.GEODESIC,
           material: new Cesium.PolylineGlowMaterialProperty({
-            glowPower: 0.28,
-            color: Cesium.Color.fromCssColorString('#fde047').withAlpha(0.88)
+            glowPower: 0.25,
+            color: Cesium.Color.fromCssColorString('#fde047').withAlpha(0.75)
           })
         }
       });
@@ -5698,15 +6500,44 @@ class CesiumThreeWorldEngine {
     const tDiv = document.getElementById(threeContainerId);
     if (tDiv) tDiv.style.pointerEvents = 'auto';
 
-    // Upgrade earthOccluder into a Visible High-Res NASA Blue Marble + Night Lights 3D Earth Sphere!
-    const texLoader = new THREE.TextureLoader();
-    const dayTex = texLoader.load('https://unpkg.com/three-globe@2.31.0/example/img/earth-blue-marble.jpg');
-    dayTex.colorSpace = THREE.SRGBColorSpace;
-    this.earthOccluder.material = new THREE.MeshStandardMaterial({
-      map: dayTex,
-      roughness: 0.75,
-      metalness: 0.08
+    // Instant zero-latency procedural sapphire-emerald Earth texture + async NASA Blue Marble upgrade!
+    const fallbackEarthCanvas = document.createElement('canvas');
+    fallbackEarthCanvas.width = 1024;
+    fallbackEarthCanvas.height = 512;
+    const ectx = fallbackEarthCanvas.getContext('2d');
+    const oceanGrad = ectx.createLinearGradient(0, 0, 0, 512);
+    oceanGrad.addColorStop(0.0, '#dbeafe');
+    oceanGrad.addColorStop(0.10, '#1e3a8a');
+    oceanGrad.addColorStop(0.50, '#0f2957');
+    oceanGrad.addColorStop(0.90, '#1e3a8a');
+    oceanGrad.addColorStop(1.0, '#e0f2fe');
+    ectx.fillStyle = oceanGrad;
+    ectx.fillRect(0, 0, 1024, 512);
+    ectx.strokeStyle = 'rgba(186, 230, 253, 0.22)';
+    ectx.lineWidth = 1.2;
+    for (let gx = 0; gx <= 1024; gx += 64) { ectx.beginPath(); ectx.moveTo(gx, 0); ectx.lineTo(gx, 512); ectx.stroke(); }
+    for (let gy = 0; gy <= 512; gy += 64) { ectx.beginPath(); ectx.moveTo(0, gy); ectx.lineTo(1024, gy); ectx.stroke(); }
+    const procEarthTex = new THREE.CanvasTexture(fallbackEarthCanvas);
+    procEarthTex.colorSpace = THREE.SRGBColorSpace;
+
+    const earthMat = new THREE.MeshStandardMaterial({
+      map: procEarthTex,
+      roughness: 0.72,
+      metalness: 0.08,
+      emissive: 0x0b1d3a,
+      emissiveIntensity: 0.28
     });
+    this.earthOccluder.material = earthMat;
+    const texLoader = new THREE.TextureLoader();
+    texLoader.setCrossOrigin('anonymous');
+    texLoader.load(
+      'https://unpkg.com/three-globe@2.31.0/example/img/earth-blue-marble.jpg',
+      (loadedTex) => {
+        loadedTex.colorSpace = THREE.SRGBColorSpace;
+        earthMat.map = loadedTex;
+        earthMat.needsUpdate = true;
+      }
+    );
     this.earthOccluder.scale.set(6378137, 6378137, 6356752);
     // Align Three.js SphereGeometry UV meridian with ECEF (+X = 0°E, +Y = 90°E, +Z = North Pole)!
     this.earthOccluder.rotation.set(Math.PI / 2, 0, 0);
@@ -5723,17 +6554,29 @@ class CesiumThreeWorldEngine {
       upWC: new Cesium.Cartesian3(0, 0, 1),
       positionCartographic: { latitude: Cesium.Math.toRadians(24.0), longitude: Cesium.Math.toRadians(115.0), height: 19500000 },
       frustum: { fovy: Cesium.Math.toRadians(55) },
-      flyTo: ({ destination }) => {
+      flyTo: ({ destination, duration: fDur, complete }) => {
         const c = Cesium.Cartographic.fromCartesian(destination);
         fbCam.targetLon = Cesium.Math.toDegrees(c.longitude);
         fbCam.targetLat = Cesium.Math.toDegrees(c.latitude);
         fbCam.targetAlt = Math.max(250, c.height);
+        if (fDur !== undefined && fDur <= 0.05) {
+          fbCam.lon = fbCam.targetLon;
+          fbCam.lat = fbCam.targetLat;
+          fbCam.alt = fbCam.targetAlt;
+        }
+        if (complete) setTimeout(complete, 60);
       },
       flyToBoundingSphere: (bs, opts) => {
         const c = Cesium.Cartographic.fromCartesian(bs.center);
         fbCam.targetLon = Cesium.Math.toDegrees(c.longitude);
         fbCam.targetLat = Cesium.Math.toDegrees(c.latitude);
         fbCam.targetAlt = Math.max(250, opts?.offset?.range || 1200);
+        if (opts?.duration !== undefined && opts.duration <= 0.05) {
+          fbCam.lon = fbCam.targetLon;
+          fbCam.lat = fbCam.targetLat;
+          fbCam.alt = fbCam.targetAlt;
+        }
+        if (opts?.complete) setTimeout(opts.complete, 60);
       },
       setView: ({ destination, orientation }) => {
         fbCam.positionWC = Cesium.Cartesian3.clone(destination);
@@ -6287,7 +7130,7 @@ class CesiumThreeWorldEngine {
 
     this.sleighInner.add(sleigh);
 
-    // 4 Lifelike Fur-Textured Nordic Reindeer with Snowy Neck Manes, Leather Harnesses & Head-Synced Velvet Antlers!
+    // 4 Lifelike Fur-Textured Nordic Reindeer with Skull-Vertex-Locked Tapered Multi-Point Antlers & Fitted Harnesses!
     this.reindeerSlots = [];
     const formation = [
       { x: -3.1, z: 4.8, phase: 0.0, lead: false },
@@ -6299,42 +7142,152 @@ class CesiumThreeWorldEngine {
       map: reindeerFurTex,
       color: 0xe3964f,
       emissive: 0x7c4318,
-      emissiveIntensity: 0.52
+      emissiveIntensity: 0.50
     });
-    const antlerMat = new THREE.MeshStandardMaterial({ color: 0xd6bfa2, roughness: 0.62 });
+    const antlerMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.45,
+      metalness: 0.06,
+      emissive: 0x3b2816,
+      emissiveIntensity: 0.22
+    });
     const harnessLeather = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.42 });
+
+    // Build shared Realistic Nordic Reindeer Antler Rack prototype (origin (0,0,0) = frontal skull pedicle bridge between ears!)
+    const buildRealisticAntlerCrown = () => {
+      const rack = new THREE.Group();
+      [-1, 1].forEach((side) => {
+        // Sculpted Coronet Burr + Chestnut Fur Pedicle Cuff sunk directly into the skull!
+        const pedicleFur = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.28, 10), furMat);
+        pedicleFur.position.set(side * 0.20, 0.02, -0.02);
+        pedicleFur.rotation.z = -side * 0.28;
+        const burr = new THREE.Mesh(
+          new THREE.TorusGeometry(0.125, 0.042, 8, 14),
+          new THREE.MeshStandardMaterial({ color: 0x855e3b, roughness: 0.65 })
+        );
+        burr.rotation.x = Math.PI / 2 + 0.22;
+        burr.rotation.y = side * 0.28;
+        burr.position.set(side * 0.22, 0.08, -0.04);
+        rack.add(pedicleFur, burr);
+
+        // 1. Majestic Upright Sweeping Nordic C-Arc Main Beam (rises proudly above skull, sweeps back then curves forward!)
+        const mainBeam = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.18, -0.16, 0.02),
+          new THREE.Vector3(side * 0.62, 0.78, -0.32),
+          new THREE.Vector3(side * 1.08, 1.85, -0.12),
+          new THREE.Vector3(side * 0.96, 2.75, 0.48),
+          new THREE.Vector3(side * 0.58, 3.25, 1.12)
+        ]);
+        // 2. Iconic Reindeer Forward Palmate Brow Tine ("前方鏟狀眉叉") + Brow Fork
+        const browTine = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.34, 0.24, -0.08),
+          new THREE.Vector3(side * 0.38, 0.55, 0.56),
+          new THREE.Vector3(side * 0.18, 0.85, 1.12)
+        ]);
+        const browFork = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.36, 0.48, 0.42),
+          new THREE.Vector3(side * 0.52, 0.94, 0.92)
+        ]);
+        // 3. Bez / Middle Forward Guard Tine ("中叉")
+        const bezTine = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.84, 1.24, -0.22),
+          new THREE.Vector3(side * 1.12, 1.78, 0.32),
+          new THREE.Vector3(side * 0.90, 2.22, 0.82)
+        ]);
+        // 4. Posterior Back Tine ("後側小叉")
+        const backTine = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 1.02, 1.68, -0.18),
+          new THREE.Vector3(side * 1.22, 2.15, -0.58)
+        ]);
+        // 5. Upper Royal Crown Palm Points ("頂端皇冠分叉")
+        const crownA = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 1.00, 2.32, 0.16),
+          new THREE.Vector3(side * 1.26, 3.05, 0.34)
+        ]);
+        const crownB = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.82, 2.78, 0.56),
+          new THREE.Vector3(side * 0.94, 3.42, 0.88)
+        ]);
+
+        rack.add(
+          new THREE.Mesh(buildTaperedAntlerBranch(mainBeam, 0.115, 0.020, 18, 8), antlerMat),
+          new THREE.Mesh(buildTaperedAntlerBranch(browTine, 0.074, 0.018, 12, 7), antlerMat),
+          new THREE.Mesh(buildTaperedAntlerBranch(browFork, 0.052, 0.015, 8, 6), antlerMat),
+          new THREE.Mesh(buildTaperedAntlerBranch(bezTine, 0.068, 0.018, 12, 7), antlerMat),
+          new THREE.Mesh(buildTaperedAntlerBranch(backTine, 0.048, 0.015, 8, 6), antlerMat),
+          new THREE.Mesh(buildTaperedAntlerBranch(crownA, 0.058, 0.016, 10, 6), antlerMat),
+          new THREE.Mesh(buildTaperedAntlerBranch(crownB, 0.050, 0.015, 8, 6), antlerMat)
+        );
+      });
+      return rack;
+    };
 
     formation.forEach((cfg) => {
       const slot = new THREE.Group();
       slot.position.set(cfg.x, 0.2, cfg.z);
-      slot.userData = { phase: cfg.phase };
+      slot.userData = { phase: cfg.phase, lead: cfg.lead };
 
-      // Head-bob group so multi-branching antlers & Rudolph nose bob naturally with the galloping head!
-      const headRig = new THREE.Group();
+      // Cranial Head-Locked Antler Rig (origin sits directly inside the frontal skull bone!)
+      const headRig = buildRealisticAntlerCrown();
+      headRig.position.set(0, 6.25, 3.85);
       slot.add(headRig);
       slot.userData.headRig = headRig;
 
-      // Sculpted fallback reindeer
+      // Rudolph's warm glowing nose (tracked 1:1 to exact morphed snout tip vertex!)
+      let rudolphNose = null;
+      if (cfg.lead) {
+        rudolphNose = new THREE.Mesh(
+          new THREE.SphereGeometry(0.22, 12, 12),
+          new THREE.MeshBasicMaterial({ color: 0xff3b3b })
+        );
+        rudolphNose.position.set(0, 5.55, 4.95);
+        slot.add(rudolphNose);
+        slot.userData.rudolphNose = rudolphNose;
+      }
+
+      // Fitted Neck Harness Collar + 5 Gleaming Brass Sleigh Jingle Bells (tracked 1:1 to morphed chest/neck base!)
+      const collarGroup = new THREE.Group();
+      collarGroup.position.set(0, 4.15, 2.35);
+      const collarRing = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.11, 8, 20), velvetSuitMat);
+      collarRing.rotation.x = Math.PI / 2 - 0.62;
+      collarGroup.add(collarRing);
+      for (let jb = -2; jb <= 2; jb++) {
+        const bell = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), goldMat);
+        const ang = jb * 0.48;
+        bell.position.set(Math.sin(ang) * 0.98, -Math.cos(ang) * 0.55, Math.cos(ang) * 0.78);
+        collarGroup.add(bell);
+      }
+      slot.add(collarGroup);
+      slot.userData.collarGroup = collarGroup;
+
+      // Fitted Body Girth Strap hugging Ribcage cleanly
+      const girth = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.09, 8, 20), harnessLeather);
+      girth.scale.set(0.76, 0.92, 1.0);
+      girth.position.set(0, 4.35, 0.65);
+      slot.add(girth);
+      slot.userData.girth = girth;
+
+      // Sculpted fallback reindeer (used before Horse.glb finishes downloading or if offline)
       const fb = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(1.42, 3.9, 12, 18), furMat);
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(1.18, 3.4, 12, 18), furMat);
       body.rotation.x = Math.PI / 2;
-      body.position.y = 4.1;
-      const chestRuff = new THREE.Mesh(new THREE.SphereGeometry(1.48, 16, 14), whiteFur);
-      chestRuff.scale.set(0.92, 1.18, 0.95);
-      chestRuff.position.set(0, 4.3, 2.35);
-      const neck = new THREE.Mesh(new THREE.CapsuleGeometry(0.84, 2.3, 10, 14), furMat);
+      body.position.set(0, 3.95, 0.2);
+      const chestRuff = new THREE.Mesh(new THREE.SphereGeometry(1.05, 14, 12), whiteFur);
+      chestRuff.scale.set(0.82, 1.12, 0.88);
+      chestRuff.position.set(0, 3.85, 2.05);
+      const neck = new THREE.Mesh(new THREE.CapsuleGeometry(0.68, 2.0, 10, 14), furMat);
       neck.rotation.x = -0.52;
-      neck.position.set(0, 5.9, 2.8);
-      const dHead = new THREE.Mesh(new THREE.CapsuleGeometry(0.70, 1.45, 10, 14), furMat);
-      dHead.rotation.x = Math.PI / 2 + 0.22;
-      dHead.position.set(0, 7.1, 4.1);
+      neck.position.set(0, 5.15, 2.65);
+      const dHead = new THREE.Mesh(new THREE.CapsuleGeometry(0.58, 1.25, 10, 14), furMat);
+      dHead.rotation.x = Math.PI / 2 + 0.28;
+      dHead.position.set(0, 5.95, 3.95);
       fb.add(body, chestRuff, neck, dHead);
 
-      [[-0.85, 2.0, 0], [0.85, 2.0, 1.8], [-0.85, -1.8, 3.1], [0.85, -1.8, 4.9]].forEach(([lx, lz, lp]) => {
+      [[-0.72, 1.7, 0], [0.72, 1.7, 1.8], [-0.72, -1.6, 3.1], [0.72, -1.6, 4.9]].forEach(([lx, lz, lp]) => {
         const legPiv = new THREE.Group();
-        legPiv.position.set(lx, 3.2, lz);
-        const lMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.30, 2.4, 8, 10), furMat);
-        lMesh.position.y = -1.4;
+        legPiv.position.set(lx, 3.1, lz);
+        const lMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 2.3, 8, 10), furMat);
+        lMesh.position.y = -1.35;
         legPiv.add(lMesh);
         legPiv.userData = { phase: lp };
         fb.add(legPiv);
@@ -6343,79 +7296,40 @@ class CesiumThreeWorldEngine {
       slot.add(fb);
       slot.userData.fallback = fb;
 
-      // Multi-Tine Branching Nordic Velvet Antlers (Main Beam + Forward Brow Tine + Upper Crown Tines!)
-      [-1, 1].forEach((side) => {
-        const mainBeam = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(side * 0.32, 7.4, 3.2),
-          new THREE.Vector3(side * 1.15, 8.6, 2.8),
-          new THREE.Vector3(side * 1.75, 10.0, 3.5),
-          new THREE.Vector3(side * 1.35, 11.2, 4.4)
-        ]);
-        const browTine = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(side * 0.72, 8.0, 3.0),
-          new THREE.Vector3(side * 0.85, 8.5, 4.2),
-          new THREE.Vector3(side * 0.52, 9.1, 4.8)
-        ]);
-        const crownTine = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(side * 1.55, 9.6, 3.3),
-          new THREE.Vector3(side * 2.10, 10.7, 3.9)
-        ]);
-        headRig.add(
-          new THREE.Mesh(new THREE.TubeGeometry(mainBeam, 14, 0.11, 7, false), antlerMat),
-          new THREE.Mesh(new THREE.TubeGeometry(browTine, 10, 0.08, 6, false), antlerMat),
-          new THREE.Mesh(new THREE.TubeGeometry(crownTine, 8, 0.075, 6, false), antlerMat)
-        );
-      });
-
-      // Stitched Leather & Crimson-Trimmed Harness Straps + Gleaming Brass Jingle Bells!
-      const girth = new THREE.Mesh(new THREE.TorusGeometry(1.52, 0.14, 8, 22), harnessLeather);
-      girth.position.set(0, 4.3, 1.05);
-      const collarStrap = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.15, 8, 20), velvetSuitMat);
-      collarStrap.rotation.x = 0.55;
-      collarStrap.position.set(0, 5.1, 2.45);
-      slot.add(girth, collarStrap);
-
-      for (let jb = -2; jb <= 2; jb++) {
-        const bell = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), goldMat);
-        bell.position.set(Math.sin(jb * 0.55) * 1.62, 4.3 + Math.cos(jb * 0.55) * 1.62, 1.05);
-        slot.add(bell);
-      }
-
-      if (cfg.lead) {
-        const rudolph = new THREE.Mesh(new THREE.SphereGeometry(0.30, 12, 12), new THREE.MeshBasicMaterial({ color: 0xff3b3b }));
-        rudolph.position.set(0, 6.7, 5.1);
-        headRig.add(rudolph);
-      }
-
       const rein = new THREE.CatmullRomCurve3([
         new THREE.Vector3(cfg.x * 0.45, 6.2, -7.2),
-        new THREE.Vector3(cfg.x * 0.85, 4.4, (cfg.z - 7) * 0.5),
-        new THREE.Vector3(cfg.x, 5.2, cfg.z + 2.4)
+        new THREE.Vector3(cfg.x * 0.85, 4.2, (cfg.z - 7) * 0.5),
+        new THREE.Vector3(cfg.x, 4.35, cfg.z + 2.2)
       ]);
-      this.sleighInner.add(new THREE.Mesh(new THREE.TubeGeometry(rein, 18, 0.075, 6, false), goldMat));
+      this.sleighInner.add(new THREE.Mesh(new THREE.TubeGeometry(rein, 18, 0.065, 6, false), goldMat));
 
       this.sleighInner.add(slot);
       this.reindeerSlots.push(slot);
     });
 
-      // Load sculpted organic morph-animated quadruped GLB (r162) — FIX BLACK VERTEX COLORS & GENERATE BOUNDING-BOX UVS FOR TRUE CHESTNUT-BROWN REINDEER!
+    // Load sculpted organic morph-animated quadruped GLB (r162) & Bind Antlers + Muzzle + Harness 1:1 to Exact Morphed Skull Vertices!
     try {
       const loader = new GLTFLoader();
       loader.load('https://cdn.jsdelivr.net/gh/mrdoob/three.js@r162/examples/models/gltf/Horse.glb', (gltf) => {
         this.reindeerSlots.forEach((slot, idx) => {
-          if (slot.userData.fallback) slot.remove(slot.userData.fallback);
+          if (slot.userData.fallback) {
+            slot.remove(slot.userData.fallback);
+            slot.userData.fallback = null;
+          }
           const m = gltf.scene.clone(true);
           m.scale.set(0.036, 0.034, 0.035);
+          slot.add(m);
+          slot.updateMatrixWorld(true);
+
+          let horseMesh = null;
           m.traverse((ch) => {
             if (ch.isMesh && ch.geometry) {
+              horseMesh = ch;
               ch.geometry = ch.geometry.clone();
-              // TRIPLE-LOCK FIX FOR BLACK REINDEER:
-              // 1) Remove dark baked vertex & morph colors from Horse.glb
               if (ch.geometry.attributes.color) ch.geometry.deleteAttribute('color');
               if (ch.geometry.morphAttributes && ch.geometry.morphAttributes.color) {
                 delete ch.geometry.morphAttributes.color;
               }
-              // 2) Horse.glb lacks 'normal' attribute (causing normalize(0)=NaN=BLACK in PBR!); compute normals + flatShading!
               ch.geometry.computeVertexNormals();
               ch.geometry.computeBoundingBox();
               const bb = ch.geometry.boundingBox;
@@ -6424,36 +7338,131 @@ class CesiumThreeWorldEngine {
               const spanY = Math.max(1, bb.max.y - bb.min.y);
               const spanZ = Math.max(1, bb.max.z - bb.min.z);
               for (let vi = 0; vi < pos.count; vi++) {
-                uvs[vi * 2] = (pos.getZ(vi) - bb.min.z) / spanZ;
-                uvs[vi * 2 + 1] = 0.18 + 0.72 * ((pos.getY(vi) - bb.min.y) / spanY);
+                const ny = (pos.getY(vi) - bb.min.y) / spanY;
+                const nz = (pos.getZ(vi) - bb.min.z) / spanZ;
+                uvs[vi * 2] = nz;
+                // Natural Lapland Reindeer Coat Mapping: creamy-white throat/chest dewlap & warm chestnut-brown back/head!
+                const isThroatDewlap = (nz > 0.58 && nz < 0.84 && ny > 0.36 && ny < 0.64);
+                uvs[vi * 2 + 1] = isThroatDewlap ? 0.95 : (0.12 + 0.68 * (1.0 - ny));
               }
               ch.geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
 
-              // 3) Warm Golden-Chestnut Reindeer Brown w/ flatShading (screen-space dFdx/dFdy normals never go NaN during morphs!)
               ch.material = new THREE.MeshLambertMaterial({
                 map: reindeerFurTex,
                 color: 0xe3964f,
                 emissive: 0x7c4318,
-                emissiveIntensity: 0.52,
+                emissiveIntensity: 0.50,
                 flatShading: true
               });
             }
           });
-          // Snowy white Lapland chest ruff + fluffy white Arctic deer tail on GLB reindeer!
-          const ruff = new THREE.Mesh(new THREE.SphereGeometry(1.28, 16, 14), whiteFur);
-          ruff.scale.set(0.88, 1.25, 0.9);
-          ruff.position.set(0, 4.5, 2.3);
-          const whiteTail = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.15, 10), whiteFur);
-          whiteTail.rotation.x = -0.65;
-          whiteTail.position.set(0, 5.0, -2.5);
-          slot.add(m, ruff, whiteTail);
+
+          // Discover Exact Skull-Bridge, Snout-Tip, Chest-Collar & Girth Vertex Clusters in Slot Space!
+          if (horseMesh) {
+            const meshToSlotMat = slot.matrixWorld.clone().invert().multiply(horseMesh.matrixWorld);
+            const pos = horseMesh.geometry.attributes.position;
+            let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+            const slotPts = [];
+            for (let vi = 0; vi < pos.count; vi++) {
+              const sv = new THREE.Vector3(pos.getX(vi), pos.getY(vi), pos.getZ(vi)).applyMatrix4(meshToSlotMat);
+              slotPts.push(sv);
+              if (sv.x < minX) minX = sv.x; if (sv.x > maxX) maxX = sv.x;
+              if (sv.y < minY) minY = sv.y; if (sv.y > maxY) maxY = sv.y;
+              if (sv.z < minZ) minZ = sv.z; if (sv.z > maxZ) maxZ = sv.z;
+            }
+            const midX = (minX + maxX) * 0.5;
+            const halfW = Math.max(0.1, (maxX - minX) * 0.5);
+            const spanY = Math.max(0.1, maxY - minY);
+            const spanZ = Math.max(0.1, maxZ - minZ);
+
+            // 1. Snout Tip Cluster: frontmost vertices at tip of nose (max Z)
+            const snoutCands = [];
+            // 2. Frontal Skull Poll Cluster: highest midline (|x - midX| <= 0.22 * halfW) vertices on solid skull bone right between the ears!
+            const skullCands = [];
+            // 3. Chest / Lower-Neck Collar Cluster
+            const chestCands = [];
+            // 4. Ribcage Girth Cluster
+            const girthCands = [];
+
+            for (let vi = 0; vi < slotPts.length; vi++) {
+              const p = slotPts[vi];
+              // True Muzzle Tip ONLY (y >= 0.48 * spanY guarantees we NEVER pick front hooves!)
+              if (p.y >= minY + 0.48 * spanY && Math.abs(p.x - midX) <= 0.32 * halfW && p.z >= maxZ - 0.12 * spanZ) {
+                snoutCands.push({ vi, score: p.z });
+              }
+              if (
+                Math.abs(p.x - midX) <= 0.22 * halfW &&
+                p.z >= maxZ - 0.25 * spanZ &&
+                p.z <= maxZ - 0.10 * spanZ &&
+                p.y >= minY + 0.68 * spanY
+              ) {
+                skullCands.push({ vi, score: p.y });
+              }
+              const dChest = Math.hypot(p.x - midX, p.y - (minY + 0.56 * spanY), p.z - (minZ + 0.72 * spanZ));
+              chestCands.push({ vi, score: -dChest });
+              const dGirth = Math.hypot(p.x - midX, p.y - (minY + 0.55 * spanY), p.z - (minZ + 0.55 * spanZ));
+              girthCands.push({ vi, score: -dGirth });
+            }
+            if (snoutCands.length < 3) {
+              for (let vi = 0; vi < slotPts.length; vi++) {
+                const p = slotPts[vi];
+                const d = Math.hypot((p.x - midX) * 2.0, p.y - (minY + 0.68 * spanY), p.z - maxZ);
+                snoutCands.push({ vi, score: -d });
+              }
+            }
+
+            // Fallback if midline skull filter was too narrow: pick closest vertices to cranial bridge target
+            if (skullCands.length < 3) {
+              for (let vi = 0; vi < slotPts.length; vi++) {
+                const p = slotPts[vi];
+                const d = Math.hypot((p.x - midX) * 2.5, p.y - (minY + 0.83 * spanY), p.z - (maxZ - 0.17 * spanZ));
+                skullCands.push({ vi, score: -d });
+              }
+            }
+
+            const topIds = (arr, n = 6) => arr.sort((a, b) => b.score - a.score).slice(0, n).map((o) => o.vi);
+            const skullIndices = topIds(skullCands, 6);
+            const snoutIndices = topIds(snoutCands, 6);
+            const chestIndices = topIds(chestCands, 6);
+            const girthIndices = topIds(girthCands, 6);
+
+            const restSkull = evalMorphedClusterSlotPos(horseMesh, skullIndices, meshToSlotMat, new THREE.Vector3());
+            const restSnout = evalMorphedClusterSlotPos(horseMesh, snoutIndices, meshToSlotMat, new THREE.Vector3());
+            const vFaceRest = restSnout.clone().sub(restSkull).normalize();
+
+            slot.userData.morphTracker = {
+              mesh: horseMesh,
+              meshToSlotMat,
+              skullIndices,
+              snoutIndices,
+              chestIndices,
+              girthIndices,
+              vFaceRest,
+              curSkull: new THREE.Vector3(),
+              curSnout: new THREE.Vector3(),
+              curChest: new THREE.Vector3(),
+              curGirth: new THREE.Vector3(),
+              vFaceCur: new THREE.Vector3(),
+              qDelta: new THREE.Quaternion()
+            };
+          }
 
           if (gltf.animations?.[0]) {
             const mixer = new THREE.AnimationMixer(m);
             const act = mixer.clipAction(gltf.animations[0]);
-            act.timeScale = 1.15;
-            act.time = idx * 0.25;
+            act.timeScale = 1.12;
+            act.time = 0.0;
             act.play();
+            // Sample neutral gallop head-pitch reference BEFORE offsetting phase so antlers stand proudly upright during gallop!
+            mixer.update(0.001);
+            const mt = slot.userData.morphTracker;
+            if (mt) {
+              evalMorphedClusterSlotPos(mt.mesh, mt.skullIndices, mt.meshToSlotMat, mt.curSkull);
+              evalMorphedClusterSlotPos(mt.mesh, mt.snoutIndices, mt.meshToSlotMat, mt.curSnout);
+              mt.vFaceRest.copy(mt.curSnout).sub(mt.curSkull).normalize();
+            }
+            act.time = idx * 0.24;
+            mixer.update(0.001);
             this.sleighMixers.push(mixer);
           }
         });
@@ -6545,35 +7554,176 @@ class CesiumThreeWorldEngine {
     });
   }
 
-  _buildRouteSplineGeo() {
-    // Unit-sphere spline for smooth lat/lon interpolation of Santa's sleigh
-    const pts = this.waypoints.map((wp) => {
+  _buildRouteSplineGeo(customStops = null) {
+    const routeList = (customStops && customStops.length >= 2) ? customStops : this.waypoints;
+    this._activeRouteStops = routeList;
+
+    // Unit-sphere spline for smooth lat/lon interpolation of Santa's sleigh across the randomized annual all-nations route!
+    const pts = routeList.map((wp) => {
       const c = this.Cesium.Cartesian3.fromDegrees(wp.lon, wp.lat, 0);
       return new THREE.Vector3(c.x, c.y, c.z).normalize();
     });
-    this.unitSpline = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.35);
+    this.unitSpline = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.25);
 
-    const samples = 1200;
-    const sp = this.unitSpline.getPoints(samples);
-    this.waypoints.forEach((wp, idx) => {
-      if (idx === this.waypoints.length - 1) { wp.curveU = 0.999; return; }
-      const c = this.Cesium.Cartesian3.fromDegrees(wp.lon, wp.lat, 0);
-      const target = new THREE.Vector3(c.x, c.y, c.z).normalize();
-      let bestU = idx / (this.waypoints.length - 1);
-      let bestD = Infinity;
-      for (let i = 0; i <= samples; i++) {
-        const d = sp[i].distanceToSquared(target);
-        if (d < bestD) { bestD = d; bestU = i / samples; }
-      }
-      wp.curveU = bestU;
+    const N = Math.max(1, routeList.length - 1);
+    routeList.forEach((wp, idx) => {
+      wp.curveU = idx / N;
+      wp.progress365 = idx / N;
     });
+  }
+
+  // Updates active route to the full 365-Day Randomized All-Nations Schedule & keeps Satellite Globe crystal-clean!
+  setAnnualRandomizedRoute(full365Stops) {
+    if (!full365Stops || full365Stops.length < 2) return;
+    this._buildRouteSplineGeo(full365Stops);
+    if (this.viewer?.entities && !this.isFallbackGlobe && this.mainRouteEntity) {
+      // Remove full-year clutter spiderweb; presentDynamicCountryStop renders a crisp rolling 14-day golden ribbon + emerald active leg!
+      this.viewer.entities.remove(this.mainRouteEntity);
+      this.mainRouteEntity = null;
+    }
+  }
+
+  presentDynamicCountryStop(stop) {
+    if (!stop) return;
+    const Cesium = this.Cesium;
+    // Render Clean Rolling 14-Stop Geodesic Golden Ribbon + Active Emerald Leg (visible from Regional/Global Space > 25km so sky stays pure at close-up!)
+    if (this.viewer?.entities && !this.isFallbackGlobe && this._activeRouteStops) {
+      const sIdx = this._activeRouteStops.findIndex((x) => x.id === stop.id);
+      if (sIdx >= 0) {
+        const L = this._activeRouteStops.length;
+        const ribbonDeg = [];
+        for (let off = -4; off <= 8; off++) {
+          const rStop = this._activeRouteStops[((sIdx + off) % L + L) % L];
+          if (rStop) ribbonDeg.push(rStop.lon, rStop.lat, 18000);
+        }
+        if (this.mainRouteEntity) this.viewer.entities.remove(this.mainRouteEntity);
+        this.mainRouteEntity = this.viewer.entities.add({
+          polyline: {
+            positions: Cesium.Cartesian3.fromDegreesArrayHeights(ribbonDeg),
+            width: 4,
+            arcType: Cesium.ArcType.GEODESIC,
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(25000, 32000000),
+            material: new Cesium.PolylineGlowMaterialProperty({
+              glowPower: 0.26,
+              color: Cesium.Color.fromCssColorString('#fde047').withAlpha(0.85)
+            })
+          }
+        });
+
+        const nxt = this._activeRouteStops[(sIdx + 1) % L];
+        if (nxt) {
+          if (this.activeLegEntity) this.viewer.entities.remove(this.activeLegEntity);
+          this.activeLegEntity = this.viewer.entities.add({
+            polyline: {
+              positions: Cesium.Cartesian3.fromDegreesArrayHeights([stop.lon, stop.lat, 24000, nxt.lon, nxt.lat, 24000]),
+              width: 8,
+              arcType: Cesium.ArcType.GEODESIC,
+              distanceDisplayCondition: new Cesium.DistanceDisplayCondition(25000, 32000000),
+              material: new Cesium.PolylineGlowMaterialProperty({
+                glowPower: 0.35,
+                color: Cesium.Color.fromCssColorString('#34d399')
+              })
+            }
+          });
+        }
+      }
+    }
+    if (stop.type === 'ocean') return;
+    const flagCode = stop.flagCode || NeuralVoiceEngine.getFlagCode(stop);
+
+    // 1. Update Cesium Globe Flag Pin for this visited country!
+    if (this.viewer?.entities && !this.isFallbackGlobe) {
+      if (!this._visitedCesiumPins) this._visitedCesiumPins = [];
+      const pinId = `dyn_flag_${stop.id}`;
+      if (!this.viewer.entities.getById(pinId)) {
+        const ent = this.viewer.entities.add({
+          id: pinId,
+          position: Cesium.Cartesian3.fromDegrees(stop.lon, stop.lat, 320),
+          billboard: flagCode ? {
+            image: `https://flagcdn.com/w80/${flagCode.toLowerCase()}.png`,
+            width: 30,
+            height: 20,
+            verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+            pixelOffset: new Cesium.Cartesian2(0, -8),
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(200, 22000000)
+          } : undefined,
+          label: {
+            text: stop.nameEn.split('·')[0].trim(),
+            font: '700 12px "Plus Jakarta Sans", sans-serif',
+            fillColor: Cesium.Color.fromCssColorString('#fef08a'),
+            outlineColor: Cesium.Color.BLACK,
+            outlineWidth: 3,
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+            verticalOrigin: Cesium.VerticalOrigin.TOP,
+            pixelOffset: new Cesium.Cartesian2(0, 4),
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(200, 14000000)
+          }
+        });
+        this._visitedCesiumPins.push(ent);
+        if (this._visitedCesiumPins.length > 28) {
+          const oldest = this._visitedCesiumPins.shift();
+          this.viewer.entities.remove(oldest);
+        }
+      }
+    }
+
+    // 2. If non-hero stop, spawn/recycle 3D Waving National Flag & Illuminated Plaza right at (stop.lon, stop.lat)!
+    if (!this.overlayAvailable || !this.archBuilder || stop.isHero3D) return;
+    if (!this._dynamicCountryPool) this._dynamicCountryPool = [];
+
+    const existing = this._dynamicCountryPool.find((d) => d.stopId === stop.id);
+    if (existing) return;
+
+    if (this._dynamicCountryPool.length >= 6) {
+      const evicted = this._dynamicCountryPool.shift();
+      this.scene.remove(evicted.holder);
+      const lIdx = this.landmarkNodes.indexOf(evicted);
+      if (lIdx >= 0) this.landmarkNodes.splice(lIdx, 1);
+    }
+
+    const basis = computeLocalBasisECEF(Cesium, stop.lon, stop.lat, 0);
+    const holder = new THREE.Group();
+    holder.quaternion.copy(basis.quat);
+    const model = new THREE.Group();
+    this.archBuilder.add4KPhotoreal25DLandmark(model, 'gothic_cathedral');
+    this.archBuilder.addChristmasVillagePlaza(model, 78);
+    if (flagCode) {
+      this.archBuilder.addWaving3DNationalFlag(model, flagCode.toLowerCase(), 58, 76, 76);
+    }
+    holder.add(model);
+    this.scene.add(holder);
+
+    const dynNode = {
+      stopId: stop.id,
+      wp: stop,
+      originECEF: basis.origin,
+      east: basis.east,
+      south: basis.south,
+      up: basis.up,
+      holder,
+      model
+    };
+    this._dynamicCountryPool.push(dynNode);
+    this.landmarkNodes.push(dynNode);
   }
 
   getSleighGeoAtProgress(uRaw) {
     const Cesium = this.Cesium;
+    const routeList = this._activeRouteStops || this.waypoints;
     const u = ((uRaw % 1) + 1) % 1;
-    const dirA = this.unitSpline.getPointAt(u).normalize();
-    const dirB = this.unitSpline.getPointAt(Math.min(1, u + 0.0015)).normalize();
+    const N = Math.max(1, routeList.length - 1);
+    const f = u * N;
+    const i0 = Math.min(N - 1, Math.floor(f));
+    const t = f - i0;
+    const a = routeList[i0];
+    const b = routeList[i0 + 1];
+
+    const c1 = Cesium.Cartesian3.fromDegrees(a.lon, a.lat, 0);
+    const c2 = Cesium.Cartesian3.fromDegrees(b.lon, b.lat, 0);
+    const v1 = new THREE.Vector3(c1.x, c1.y, c1.z).normalize();
+    const v2 = new THREE.Vector3(c2.x, c2.y, c2.z).normalize();
+    const dirA = new THREE.Vector3().lerpVectors(v1, v2, t).normalize();
+    const dirB = new THREE.Vector3().lerpVectors(v1, v2, Math.min(1, t + 0.02)).normalize();
 
     const cartoA = Cesium.Cartographic.fromCartesian(
       new Cesium.Cartesian3(dirA.x * 6378137, dirA.y * 6378137, dirA.z * 6356752)
@@ -6581,11 +7731,12 @@ class CesiumThreeWorldEngine {
     const cartoB = Cesium.Cartographic.fromCartesian(
       new Cesium.Cartesian3(dirB.x * 6378137, dirB.y * 6378137, dirB.z * 6356752)
     );
-    const lat = Cesium.Math.toDegrees(cartoA.latitude);
-    const lon = Cesium.Math.toDegrees(cartoA.longitude);
-    const nextLat = Cesium.Math.toDegrees(cartoB.latitude);
-    const nextLon = Cesium.Math.toDegrees(cartoB.longitude);
-    return { lat, lon, nextLat, nextLon };
+    return {
+      lat: Cesium.Math.toDegrees(cartoA.latitude),
+      lon: Cesium.Math.toDegrees(cartoA.longitude),
+      nextLat: Cesium.Math.toDegrees(cartoB.latitude),
+      nextLon: Cesium.Math.toDegrees(cartoB.longitude)
+    };
   }
 
   // Stage 1: Launch Realistic Ground-to-Sky Pyrotechnic Rockets -> Stage 2: 7-Color Prismatic Marine & Landmark Bursts!
@@ -6619,18 +7770,74 @@ class CesiumThreeWorldEngine {
       if (audioEngine.playGiftTossChime) audioEngine.playGiftTossChime();
     }
 
-    // Launch rising rockets from the ground plaza (y = 8m) straight up to sky apex (y = 320m..520m)!
+    // Launch rising marine rockets on the West/Left & Far-East flanks so the +185m East sky zone stays 100% pure for the System-Year numerals!
+    const marineSlots = [-250, -140, -45, 365];
     shapes.forEach((shape, idx) => {
-      const eastOff = ((idx - (shapes.length - 1) * 0.5) * 195) * scaleFactor;
-      const apexAlt = (350 + (idx % 2) * 85) * scaleFactor;
+      const eastOff = (marineSlots[idx % marineSlots.length]) * scaleFactor;
+      const apexAlt = (305 + (idx % 2) * 65) * scaleFactor;
       const flightTime = 0.85 + idx * 0.14;
       this._launchGroundToSkyRocket(basis, eastOff, apexAlt, -35 * scaleFactor, flightTime, () => {
         if (idx === 0 && audioEngine) audioEngine.playFireworkExplosionBoom();
-        this._spawnRainbowMarineBurst(basis, eastOff, apexAlt, -35 * scaleFactor, shape, rainbow7, 112 * scaleFactor);
-        // Companion multi-color chrysanthemum crown
-        this._spawnRainbowCrownBurst(basis, eastOff * 0.5, apexAlt * 0.82, 0, rainbow7, 130, 88 * scaleFactor);
+        this._spawnRainbowMarineBurst(basis, eastOff, apexAlt, -35 * scaleFactor, shape, rainbow7, 92 * scaleFactor);
+        this._spawnRainbowCrownBurst(basis, eastOff * 0.6, apexAlt * 0.78, 0, rainbow7, 95, 72 * scaleFactor);
       });
     });
+
+    // GRAND CLEAR-SKY SYSTEM YEAR FIREWORK ("煙火會噴出年度的意思 依照系統去處理", e.g. "2026")!
+    // Placed in its own dedicated unobstructed +185m East sky zone right beside Taipei 101 / Cathedrals!
+    const currentYearStr = String(new Date().getFullYear());
+    const yearEast = (dist < 8000 ? 185 : 0) * scaleFactor;
+    const yearApex = 350 * scaleFactor;
+    this._launchGroundToSkyRocket(basis, yearEast, yearApex, 25 * scaleFactor, 0.58, () => {
+      if (audioEngine) audioEngine.playFireworkExplosionBoom();
+      this._spawnSystemYearSkyBurst(basis, yearEast, yearApex, 25 * scaleFactor, currentYearStr, rainbow7, 74 * scaleFactor);
+    });
+  }
+
+  _spawnSystemYearSkyBurst(basis, localX, localY, localZ, yearStr, rainbow7, yearRadius) {
+    const pts2d = sampleSystemYearSparkPoints(yearStr);
+    if (!pts2d.length) return;
+    const count = pts2d.length;
+    const velocities = [];
+    const targetOffsets = [];
+    const colors = new Float32Array(count * 3);
+    const relPositions = [];
+
+    // Align horizontal text axis perpendicular to the viewer's line of sight so "2026" ALWAYS reads cleanly left-to-right!
+    const camPos = this.viewer.camera.positionWC;
+    const toCam = new THREE.Vector3(
+      camPos.x - basis.origin.x,
+      camPos.y - basis.origin.y,
+      camPos.z - basis.origin.z
+    );
+    let textRight = new THREE.Vector3().crossVectors(basis.up, toCam);
+    if (textRight.lengthSq() < 0.0001) textRight.copy(basis.east);
+    else textRight.normalize();
+
+    const startOffset = new THREE.Vector3()
+      .addScaledVector(basis.east, localX)
+      .addScaledVector(basis.up, localY)
+      .addScaledVector(basis.south, localZ);
+
+    const goldCore = new THREE.Color('#fffbeb');
+    const warmGold = new THREE.Color('#fde047');
+
+    for (let i = 0; i < count; i++) {
+      relPositions.push(startOffset.clone());
+      velocities.push(new THREE.Vector3());
+      const [sx, sy] = pts2d[i];
+      const finalOff = startOffset.clone()
+        .addScaledVector(textRight, sx * yearRadius)
+        .addScaledVector(basis.up, sy * yearRadius);
+      targetOffsets.push(finalOff);
+
+      const col = (i % 6 === 0) ? rainbow7[i % rainbow7.length] : ((i % 2 === 0) ? goldCore : warmGold);
+      colors[i * 3] = col.r;
+      colors[i * 3 + 1] = col.g;
+      colors[i * 3 + 2] = col.b;
+    }
+    const crispSparkSize = Math.max(4.5, Math.min(24, yearRadius * 0.11));
+    this._createFireworkPoints(basis.origin, basis.up, relPositions, velocities, colors, 4.8, crispSparkSize, true, false, -0.5, startOffset, targetOffsets);
   }
 
   _launchGroundToSkyRocket(basis, eastX, apexY, southZ, flightDuration, onApex) {
@@ -6735,7 +7942,7 @@ class CesiumThreeWorldEngine {
     this._createFireworkPoints(basis.origin, basis.up, relPositions, velocities, colors, 4.0, shapeRadius * 0.16, true, true);
   }
 
-  _createFireworkPoints(originECEF, upVec, relPositions, velocities, colors, maxLife, pointSize, hold, rainbowShift = false) {
+  _createFireworkPoints(originECEF, upVec, relPositions, velocities, colors, maxLife, pointSize, hold, rainbowShift = false, gravityOverride = undefined, burstCenter = null, targetOffsets = null) {
     const count = relPositions.length;
     const posAttr = new Float32Array(count * 3);
     const geo = new THREE.BufferGeometry();
@@ -6762,8 +7969,11 @@ class CesiumThreeWorldEngine {
       upVec,
       relPositions,
       velocities,
+      burstCenter,
+      targetOffsets,
       baseColors: colors.slice(),
       rainbowShift,
+      gravityOverride,
       group,
       points,
       life: 0,
@@ -6879,7 +8089,22 @@ class CesiumThreeWorldEngine {
     this._pendingSnapTarget = this._flightInProgress
       ? { kind: 'loc', lon, lat, range: rangeMeters, pitch: pitchDeg, heading: headingDeg, targetHeight: targetH }
       : null;
-    const target = Cesium.Cartesian3.fromDegrees(lon, lat, targetH);
+
+    // On desktop when the 360px left HUD card is open, shift look-target slightly westward so the 3D landmark sits dead-center in the open right-hand stage!
+    const cardOpenDesktop = window.innerWidth >= 900 &&
+      !document.body.classList.contains('focus-mode') &&
+      !document.getElementById('waypointCard')?.classList.contains('hidden');
+    let target = Cesium.Cartesian3.fromDegrees(lon, lat, targetH);
+    if (cardOpenDesktop && !this.isFallbackGlobe && rangeMeters < 6000) {
+      const basis = computeLocalBasisECEF(Cesium, lon, lat, targetH);
+      const westShift = Math.min(95, rangeMeters * 0.065);
+      target = new Cesium.Cartesian3(
+        basis.origin.x - basis.east.x * westShift,
+        basis.origin.y - basis.east.y * westShift,
+        basis.origin.z - basis.east.z * westShift
+      );
+    }
+
     this.viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(target, 1), {
       offset: new Cesium.HeadingPitchRange(
         Cesium.Math.toRadians(headingDeg),
@@ -6979,15 +8204,19 @@ class CesiumThreeWorldEngine {
       if (this.viewer.camera.cancelFlight) {
         try { this.viewer.camera.cancelFlight(); } catch (e) {}
       }
-      const chaseDist = this.expressFlight ? 155 : 112;
+      const cardOpenDesktop = window.innerWidth >= 900 &&
+        !document.body.classList.contains('focus-mode') &&
+        !document.getElementById('waypointCard')?.classList.contains('hidden');
+      const chaseDist = this.expressFlight ? 165 : 148;
+      const forwardFocus = cardOpenDesktop ? 28 : 16;
       const camTargetWC = new Cesium.Cartesian3(
-        curBasis.origin.x + orthoForward.x * (chaseDist * 0.24) + rightVec.x * (chaseDist * 0.92) + curBasis.up.x * 24,
-        curBasis.origin.y + orthoForward.y * (chaseDist * 0.24) + rightVec.y * (chaseDist * 0.92) + curBasis.up.y * 24,
-        curBasis.origin.z + orthoForward.z * (chaseDist * 0.24) + rightVec.z * (chaseDist * 0.92) + curBasis.up.z * 24
+        curBasis.origin.x + orthoForward.x * (chaseDist * 0.30) + rightVec.x * (chaseDist * 0.94) + curBasis.up.x * 26,
+        curBasis.origin.y + orthoForward.y * (chaseDist * 0.30) + rightVec.y * (chaseDist * 0.94) + curBasis.up.y * 26,
+        curBasis.origin.z + orthoForward.z * (chaseDist * 0.30) + rightVec.z * (chaseDist * 0.94) + curBasis.up.z * 26
       );
       const focusWC = new THREE.Vector3(curBasis.origin.x, curBasis.origin.y, curBasis.origin.z)
-        .addScaledVector(orthoForward, 8)
-        .addScaledVector(curBasis.up, 10);
+        .addScaledVector(orthoForward, forwardFocus)
+        .addScaledVector(curBasis.up, 11);
       const lookDir = new Cesium.Cartesian3(
         focusWC.x - camTargetWC.x,
         focusWC.y - camTargetWC.y,
@@ -7137,15 +8366,48 @@ class CesiumThreeWorldEngine {
     this.sleighInner.position.y = 0;
     this.sleighInner.rotation.z = 0;
 
-    for (const mx of this.sleighMixers) mx.update(dt * 0.85);
-    for (const leg of this.fallbackLegs) leg.rotation.x = Math.sin(elapsed * 7.2 + leg.userData.phase) * 0.55;
+    if (!this.reduceMotion) {
+      for (const mx of this.sleighMixers) mx.update(dt * 0.85);
+      for (const leg of this.fallbackLegs) leg.rotation.x = Math.sin(elapsed * 7.2 + leg.userData.phase) * 0.55;
+    }
+
+    // Lock Antlers, Rudolph Nose & Harness 1:1 to exact GPU-morphed Skull, Snout & Chest Vertices on EVERY frame!
     this.reindeerSlots.forEach((slot) => {
-      const st = elapsed * 3.8 + slot.userData.phase;
-      slot.position.y = 0.2 + Math.abs(Math.sin(st)) * 0.35;
-      slot.rotation.x = Math.cos(st) * 0.06;
-      if (slot.userData.headRig) {
-        slot.userData.headRig.position.y = Math.sin(st * 2.0) * 0.28;
-        slot.userData.headRig.rotation.x = Math.cos(st * 2.0) * 0.05;
+      const mt = slot.userData.morphTracker;
+      if (mt) {
+        slot.position.y = 0.2 + (this.reduceMotion ? 0 : Math.sin(elapsed * 2.6 + slot.userData.phase) * 0.08);
+        slot.rotation.x = 0;
+
+        evalMorphedClusterSlotPos(mt.mesh, mt.skullIndices, mt.meshToSlotMat, mt.curSkull);
+        evalMorphedClusterSlotPos(mt.mesh, mt.snoutIndices, mt.meshToSlotMat, mt.curSnout);
+        evalMorphedClusterSlotPos(mt.mesh, mt.chestIndices, mt.meshToSlotMat, mt.curChest);
+        evalMorphedClusterSlotPos(mt.mesh, mt.girthIndices, mt.meshToSlotMat, mt.curGirth);
+
+        mt.vFaceCur.copy(mt.curSnout).sub(mt.curSkull);
+        if (mt.vFaceCur.lengthSq() > 0.0001) {
+          mt.vFaceCur.normalize();
+          mt.qDelta.setFromUnitVectors(mt.vFaceRest, mt.vFaceCur);
+        }
+
+        if (slot.userData.headRig) {
+          // Sink pedicle origin 0.16 units directly INTO the frontal skull bone so there is 0.000mm gap from every angle!
+          slot.userData.headRig.position.set(mt.curSkull.x, mt.curSkull.y - 0.16, mt.curSkull.z - 0.04);
+          slot.userData.headRig.quaternion.copy(mt.qDelta);
+        }
+        if (slot.userData.rudolphNose) {
+          slot.userData.rudolphNose.position.copy(mt.curSnout).addScaledVector(mt.vFaceCur, -0.06);
+        }
+        if (slot.userData.collarGroup) {
+          slot.userData.collarGroup.position.set(mt.curChest.x, mt.curChest.y, mt.curChest.z + 0.12);
+        }
+        if (slot.userData.girth) {
+          slot.userData.girth.position.set(mt.curGirth.x, mt.curGirth.y, mt.curGirth.z);
+        }
+      } else {
+        // Fallback sculpted reindeer gentle gallop before GLB finishes loading
+        const st = elapsed * 3.8 + slot.userData.phase;
+        slot.position.y = 0.2 + (this.reduceMotion ? 0 : Math.abs(Math.sin(st)) * 0.25);
+        slot.rotation.x = this.reduceMotion ? 0 : Math.cos(st) * 0.04;
       }
     });
     if (this.santaWaveArm) {
@@ -7224,15 +8486,24 @@ class CesiumThreeWorldEngine {
         fb.originECEF.z - camWC.z
       );
 
-      const drag = fb.hold ? Math.pow(0.09, dt) : Math.pow(0.45, dt);
+      const drag = fb.hold ? Math.pow(0.06, dt) : Math.pow(0.45, dt);
+      const grav = fb.gravityOverride !== undefined ? fb.gravityOverride : -12.5;
       const arr = fb.points.geometry.attributes.position.array;
       const colArr = fb.points.geometry.attributes.color.array;
+      const expandEase = fb.targetOffsets ? (1 - Math.pow(1 - Math.min(1, fb.life / 0.36), 3)) : 0;
+
       for (let j = 0; j < fb.velocities.length; j++) {
-        const v = fb.velocities[j];
-        v.multiplyScalar(drag);
-        v.addScaledVector(fb.upVec, -12.5 * dt);
         const rp = fb.relPositions[j];
-        rp.addScaledVector(v, dt * 1.8);
+        if (fb.targetOffsets && fb.burstCenter) {
+          const tgt = fb.targetOffsets[j];
+          rp.lerpVectors(fb.burstCenter, tgt, expandEase);
+          rp.addScaledVector(fb.upVec, -fb.life * 2.2);
+        } else {
+          const v = fb.velocities[j];
+          v.multiplyScalar(drag);
+          v.addScaledVector(fb.upVec, grav * dt);
+          rp.addScaledVector(v, dt * 1.8);
+        }
         arr[j * 3] = rp.x;
         arr[j * 3 + 1] = rp.y;
         arr[j * 3 + 2] = rp.z;
@@ -8448,11 +9719,12 @@ class SacredCathedralAudio {
 // 4. P1/P2 Classroom UX: 320px–1920px Responsive HUD, Taipei 101 3-Stop Presets + Skip Flight, Ocean Species Tasks, WCAG Keyboard & Reduce Motion.
 
 
-const PAX_BUILD_VERSION = 'PAX-2026.11.29-R14';
+const PAX_BUILD_VERSION = 'PAX-2026.11.30-R18';
 
 function probeWebGLCapabilities(diagOut) {
   const params = new URLSearchParams(window.location.search || '');
   const forceNoWebGL = params.get('nowebgl') === '1' || Boolean(window.__FORCE_NO_WEBGL);
+  const forceSingleWebGL = params.get('singlewebgl') === '1';
   const failGlobe = params.get('failglobe') === '1';
   const failOverlay = params.get('failoverlay') === '1';
 
@@ -8462,7 +9734,8 @@ function probeWebGLCapabilities(diagOut) {
   }
 
   try {
-    const opts = { alpha: true, antialias: false, powerPreference: 'default', failIfMajorPerformanceCaveat: false };
+    // Single lightweight 1x1 probe ONLY (never allocate 2 probe contexts upfront so we preserve GPU context slots for Cesium + Three.js!)
+    const opts = { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'default', failIfMajorPerformanceCaveat: false };
     const c1 = document.createElement('canvas');
     c1.width = c1.height = 1;
     c1.addEventListener('webglcontextcreationerror', (e) => {
@@ -8475,15 +9748,10 @@ function probeWebGLCapabilities(diagOut) {
       return { supported: false, dualContext: false, failGlobe, failOverlay };
     }
 
-    const c2 = document.createElement('canvas');
-    c2.width = c2.height = 1;
-    const gl2 = c2.getContext('webgl2', opts) || c2.getContext('webgl', opts) || c2.getContext('experimental-webgl', opts);
-    const hasDual = Boolean(gl2);
+    try { gl1.getExtension('WEBGL_lose_context')?.loseContext(); } catch (e) {}
+    c1.width = c1.height = 0;
 
-    try { gl2?.getExtension('WEBGL_lose_context')?.loseContext(); } catch (e) {}
-    try { gl1?.getExtension('WEBGL_lose_context')?.loseContext(); } catch (e) {}
-
-    return { supported: true, dualContext: hasDual, failGlobe, failOverlay };
+    return { supported: true, dualContext: !forceSingleWebGL, failGlobe, failOverlay };
   } catch (err) {
     diagOut.lastError = String(err?.message || err);
     return { supported: false, dualContext: false, failGlobe, failOverlay };
@@ -8513,7 +9781,14 @@ class PaxTerraApp {
     this._retrying3D = false;
 
     this.scheduleFilter = 'all';
-    this.full365Schedule = buildFull365WorldSchedule();
+    const bootCal = getSystemCalendarState(new Date());
+    this.systemYear = bootCal.year;
+    this.full365Schedule = buildFull365WorldSchedule(this.systemYear);
+    // Start directly at Today's real OS System Date position along the randomized 365-day all-nations route!
+    this.routeProgress = bootCal.progress;
+    this.activeScheduleIndex = -1;
+    this._stationHoldSec = 0;
+    this.visitedFlagsHistory = [];
     this.frameIntervalsMs = [];
 
     // Structured Diagnostics (Zero precise user GPS stored!)
@@ -8541,18 +9816,25 @@ class PaxTerraApp {
     // PHASE 1 (P0): Start GPU-Independent Core Data, Audio/Voice Controllers, UI Events & First Station Card FIRST!
     this.userLocation = this._inferInitialLocation();
     this.audio = new SacredCathedralAudio();
-    this.voice = new NeuralVoiceEngine((isSpeaking) => {
+    this.voice = new NeuralVoiceEngine((isSpeaking, actorLabel) => {
       this.audio.setVoiceDucking(isSpeaking);
       document.getElementById('voiceWave')?.classList.toggle('speaking', isSpeaking);
+      if (isSpeaking && actorLabel) {
+        const vb = document.getElementById('voicePackBadge');
+        if (vb) vb.textContent = actorLabel;
+      }
     });
 
     this._initSnowOverlay();
     this._buildOceanSpeciesUI();
+    this._seedInitialVisitedFlags(bootCal.dayOfYear);
     this._bindUI();
     this._syncCardCollapseUI();
     this._syncReduceMotionUI();
     this.applyLanguage('en');
-    this._activateWaypoint(0, false, true);
+
+    const initialSchedIdx = Math.min(this.full365Schedule.length - 1, Math.max(0, bootCal.dayOfYear - 1));
+    this._activateScheduleStop(initialSchedIdx, false, true);
     this._updateClockAndProgress(0);
 
     this.diagnostics.stages.coreUI = 'ready';
@@ -8576,14 +9858,22 @@ class PaxTerraApp {
   }
 
   _onMapPinClicked(clickedIdx) {
-    this._unlockSensoryOnFirstGesture();
+    this._unlockSensoryOnFirstGesture(true);
     const wp = GLOBAL_WAYPOINTS[clickedIdx];
     if (!wp) return;
-    this.routeProgress = wp.curveU ?? (clickedIdx / (GLOBAL_WAYPOINTS.length - 1));
-    this._activateWaypoint(clickedIdx, true);
+    this._stationHoldSec = 30.0;
+    const schedIdx = this.full365Schedule.findIndex((s) => s.id === wp.id);
+    if (schedIdx >= 0) {
+      this.routeProgress = this.full365Schedule[schedIdx].progress365;
+      this._activateScheduleStop(schedIdx, true);
+    } else {
+      this._activateWaypoint(clickedIdx, true);
+    }
     if (wp.type === 'ocean') {
       this.setCameraMode('ocean');
     } else {
+      this.cameraMode = 'globe';
+      document.querySelectorAll('.cam-btn').forEach((b) => b.classList.toggle('active', b.dataset.cam === (wp.id === 'taiwan' ? 'taiwan' : 'globe')));
       this._flyToStationCloseUp(wp);
     }
   }
@@ -8617,8 +9907,10 @@ class PaxTerraApp {
       GLOBAL_WAYPOINTS,
       (idx) => this._onMapPinClicked(idx)
     );
+    this.world.setAnnualRandomizedRoute(this.full365Schedule);
     this.world.setReduceMotion(this.reduceMotion);
     this.world.setActiveStationIndex(Math.max(0, this.activeWaypointIndex));
+    if (this._currentActiveStop) this.world.presentDynamicCountryStop(this._currentActiveStop);
     this.diagnostics.mode = 'illustrated_route';
     this.diagnostics.stages.globe = 'illustrated_2d';
     this.diagnostics.stages.overlay3D = 'illustrated_2d';
@@ -8631,10 +9923,11 @@ class PaxTerraApp {
       this._refreshEngineStatusUI();
     });
 
-    // Preserve active station camera position on fallback!
-    if (this.activeWaypointIndex > 0) {
-      const wp = GLOBAL_WAYPOINTS[this.activeWaypointIndex];
-      if (wp) this.world.flyToLocation(wp.lon, wp.lat, 1200, -20, -18, 0.0);
+    // Center Globe immediately on Today's System-Date Active Country so Map & Station Card 100% match!
+    if (this._stationHoldSec > 0 && this._currentActiveStop && this._currentActiveStop.type !== 'ocean') {
+      this.world.flyToLocation(this._currentActiveStop.lon, this._currentActiveStop.lat, 1200, -20, -18, 0.0);
+    } else if (this._currentActiveStop) {
+      this.world.flyToOuterSpaceFullEarth(this._currentActiveStop.lon, this._currentActiveStop.lat, 0.0);
     }
     this._refreshEngineStatusUI();
   }
@@ -8673,8 +9966,13 @@ class PaxTerraApp {
           failOverlay: caps.failOverlay
         }
       );
+      this.world.setAnnualRandomizedRoute(this.full365Schedule);
       this.world.setReduceMotion(this.reduceMotion);
       this.world.setActiveStationIndex(Math.max(0, this.activeWaypointIndex));
+      if (this._currentActiveStop) {
+        this.world.presentDynamicCountryStop(this._currentActiveStop);
+        this.world.flyToOuterSpaceFullEarth(this._currentActiveStop.lon, this._currentActiveStop.lat, 0.0);
+      }
 
       this.diagnostics.stages.globe = this.world.isFallbackGlobe ? 'single_webgl_sphere' : 'cesium_satellite';
       this.diagnostics.stages.overlay3D = this.world.overlayAvailable ? 'three_3d_ready' : 'degraded_cesium_only';
@@ -8823,11 +10121,17 @@ class PaxTerraApp {
     if (taskEl) taskEl.textContent = isZh ? sp.taskZh : sp.taskEn;
   }
 
-  _unlockSensoryOnFirstGesture() {
+  _unlockSensoryOnFirstGesture(skipInitialVoice = false) {
     if (!this._audioUnlocked && !this.globalMuted) {
       this._audioUnlocked = true;
       this.audio.start();
       document.getElementById('btnAudioToggle')?.classList.add('active-toggle');
+      this.voice.unlockPendingSpeech();
+      if (!skipInitialVoice && !this.voice.lastSpokenId && this._currentActiveStop) {
+        this.voice.speakWaypoint(this._currentActiveStop, true);
+      }
+    } else if (!this.globalMuted) {
+      this.voice.unlockPendingSpeech();
     }
   }
 
@@ -8903,6 +10207,7 @@ class PaxTerraApp {
 
   _bindUI() {
     window.addEventListener('pointerdown', () => this._unlockSensoryOnFirstGesture(), { once: true });
+    window.addEventListener('keydown', () => this._unlockSensoryOnFirstGesture(), { once: true });
 
     // Global Keyboard Escape Handler (WCAG 2.2: closes active drawer/modal & returns focus to trigger!)
     window.addEventListener('keydown', (e) => {
@@ -9043,7 +10348,7 @@ class PaxTerraApp {
       });
     };
     document.getElementById('btnZoomSpace')?.addEventListener('click', () => {
-      const wp = GLOBAL_WAYPOINTS[Math.max(0, this.activeWaypointIndex)];
+      const wp = this._currentActiveStop || GLOBAL_WAYPOINTS[Math.max(0, this.activeWaypointIndex)];
       if (this.cameraMode === 'ocean') this._returnFromOceanToSavedStation();
       this.cameraMode = 'globe';
       markZoomBtn('btnZoomSpace');
@@ -9054,7 +10359,7 @@ class PaxTerraApp {
       }
     });
     document.getElementById('btnZoomRegion')?.addEventListener('click', () => {
-      const wp = GLOBAL_WAYPOINTS[Math.max(0, this.activeWaypointIndex)];
+      const wp = this._currentActiveStop || GLOBAL_WAYPOINTS[Math.max(0, this.activeWaypointIndex)];
       if (this.cameraMode === 'ocean') this._returnFromOceanToSavedStation();
       this.cameraMode = 'globe';
       markZoomBtn('btnZoomRegion');
@@ -9062,14 +10367,14 @@ class PaxTerraApp {
       this.world?.flyToLocation(wp.lon, wp.lat, range, -42, -12, 1.6, 0);
     });
     document.getElementById('btnZoomStreet')?.addEventListener('click', () => {
-      const wp = GLOBAL_WAYPOINTS[Math.max(0, this.activeWaypointIndex)];
+      const wp = this._currentActiveStop || GLOBAL_WAYPOINTS[Math.max(0, this.activeWaypointIndex)];
       if (this.cameraMode === 'ocean') this._returnFromOceanToSavedStation();
       this.cameraMode = 'globe';
       markZoomBtn('btnZoomStreet');
       this._flyToStationCloseUp(wp);
     });
     document.getElementById('btnResetView')?.addEventListener('click', () => {
-      const wp = GLOBAL_WAYPOINTS[Math.max(0, this.activeWaypointIndex)];
+      const wp = this._currentActiveStop || GLOBAL_WAYPOINTS[Math.max(0, this.activeWaypointIndex)];
       markZoomBtn('btnZoomStreet');
       this._flyToStationCloseUp(wp);
     });
@@ -9098,8 +10403,9 @@ class PaxTerraApp {
       this.voice.setEnabled(next);
       document.getElementById('btnVoiceToggle')?.classList.toggle('active-toggle', next);
       this._refreshDynamicButtons();
-      if (next && this.activeWaypointIndex >= 0) {
-        this.voice.speakWaypoint(GLOBAL_WAYPOINTS[this.activeWaypointIndex], true);
+      const curWp = this._currentActiveStop || GLOBAL_WAYPOINTS[Math.max(0, this.activeWaypointIndex)];
+      if (next && curWp) {
+        this.voice.speakWaypoint(curWp, true);
       }
     });
     document.getElementById('btnAudioToggle')?.addEventListener('click', () => {
@@ -9109,19 +10415,20 @@ class PaxTerraApp {
     });
     document.getElementById('btnSpeakNow')?.addEventListener('click', () => {
       this._unlockSensoryOnFirstGesture();
-      if (this.activeWaypointIndex >= 0) {
+      const curWp = this._currentActiveStop || GLOBAL_WAYPOINTS[Math.max(0, this.activeWaypointIndex)];
+      if (curWp) {
         this.globalMuted = false;
         this.audio.setGlobalMuted(false);
         this.voice.setGlobalMuted(false);
         this.voice.setEnabled(true);
         document.getElementById('btnVoiceToggle')?.classList.add('active-toggle');
         this._refreshDynamicButtons();
-        this.voice.speakWaypoint(GLOBAL_WAYPOINTS[this.activeWaypointIndex], true);
+        this.voice.speakWaypoint(curWp, true);
       }
     });
     document.getElementById('btnFireworksNow')?.addEventListener('click', () => {
       this._unlockSensoryOnFirstGesture();
-      const wp = GLOBAL_WAYPOINTS[Math.max(0, this.activeWaypointIndex)];
+      const wp = this._currentActiveStop || GLOBAL_WAYPOINTS[Math.max(0, this.activeWaypointIndex)];
       this.world?.celebrateWaypointFireworks(wp, this.globalMuted ? null : this.audio);
     });
 
@@ -9179,8 +10486,9 @@ class PaxTerraApp {
       btn.textContent = '🦌 Rovaniemi → GPS…';
       this._update4KShowcaseWindow(null, true);
 
-      const launchExpressTo = (lat, lon, locName, flagCode) => {
+      const launchExpressTo = (lat, lon, locName, flagCode, nearestAudioId = 'taiwan') => {
         const cleanFlag = (flagCode || 'tw').toLowerCase();
+        this._stationHoldSec = 35.0;
         this.userLocation = { name: locName, lat, lon, flagCode: cleanFlag };
         this.world?.startExpressFlightFromFinlandToUser(
           lon,
@@ -9195,6 +10503,7 @@ class PaxTerraApp {
             const isTw = (this.lang === 'zh-TW' || cleanFlag === 'tw');
             const arrivalWp = {
               id: isTw ? 'taiwan' : `gps_arrival_${Date.now()}`,
+              audioOverrideId: isTw ? 'taiwan' : (nearestAudioId || 'rovaniemi_start'),
               lat,
               lon,
               landmarkId: isTw ? 'taipei101' : 'rovaniemi_village',
@@ -9206,7 +10515,7 @@ class PaxTerraApp {
               greetingEn: `Merry Christmas! Santa & the Formosan Black Bear rode from Finland to ${locName}!`,
               voiceText: isTw
                 ? `台灣的朋友大家好，聖誕快樂！我是聖誕老公公，今天特別帶著可愛的台灣黑熊，一起來發禮物囉！`
-                : `Ho ho ho! Merry Christmas! Santa and the Formosan Black Bear just rode from Rovaniemi straight to your location!`,
+                : `Merry Christmas! Santa and the Formosan Black Bear just rode from Rovaniemi straight to ${locName}!`,
               voiceLang: isTw ? 'zh-TW' : 'en-US',
               marineFirework: 'all_marine'
             };
@@ -9224,7 +10533,7 @@ class PaxTerraApp {
             }
             const voiceBadge = document.getElementById('voicePackBadge');
             if (voiceBadge) {
-              voiceBadge.textContent = isTw ? '🎙️ 台灣人口音' : '🎙️ en-US';
+              voiceBadge.textContent = NeuralVoiceEngine.getVoiceActorLabel(arrivalWp.voiceLang, this.lang === 'zh-TW');
             }
 
             this._update4KShowcaseWindow(arrivalWp, false);
@@ -9241,13 +10550,13 @@ class PaxTerraApp {
             const { latitude, longitude } = pos.coords;
             const nearest = this._findNearestWaypoint(latitude, longitude);
             const flag = NeuralVoiceEngine.getFlagCode(nearest.wp) || 'tw';
-            launchExpressTo(latitude, longitude, nearest.wp.nameEn.split('·')[0].trim(), flag);
+            launchExpressTo(latitude, longitude, nearest.wp.nameEn.split('·')[0].trim(), flag, nearest.wp.id);
           },
-          () => launchExpressTo(this.userLocation.lat, this.userLocation.lon, this.userLocation.name, 'tw'),
+          () => launchExpressTo(this.userLocation.lat, this.userLocation.lon, this.userLocation.name, 'tw', 'taiwan'),
           { timeout: 3500 }
         );
       } else {
-        launchExpressTo(this.userLocation.lat, this.userLocation.lon, this.userLocation.name, 'tw');
+        launchExpressTo(this.userLocation.lat, this.userLocation.lon, this.userLocation.name, 'tw', 'taiwan');
       }
     });
 
@@ -9280,10 +10589,12 @@ class PaxTerraApp {
 
     // Timeline Controls
     document.getElementById('btnPlayPause')?.addEventListener('click', () => {
+      this._stationHoldSec = 0;
       this.isPlayingRoute = !this.isPlayingRoute;
       document.getElementById('btnPlayPause').textContent = this.isPlayingRoute ? '❚❚' : '▶';
     });
     document.getElementById('routeScrubber')?.addEventListener('input', (e) => {
+      this._stationHoldSec = 0;
       this.timeMode = 'showcase';
       this._syncTimeModeButtons();
       this.routeProgress = Number(e.target.value) / 1000;
@@ -9388,7 +10699,7 @@ class PaxTerraApp {
   _updateOceanBreadcrumbLabel() {
     const btn = document.getElementById('btnOceanBackBreadcrumb');
     if (!btn) return;
-    const wp = GLOBAL_WAYPOINTS[Math.max(0, this._preOceanWaypointIdx)] || GLOBAL_WAYPOINTS[0];
+    const wp = this._preOceanStop || GLOBAL_WAYPOINTS[Math.max(0, this._preOceanWaypointIdx)] || GLOBAL_WAYPOINTS[0];
     const isZh = this.lang === 'zh-TW';
     const shortName = isZh
       ? (wp.id === 'taiwan' ? '臺北 101' : wp.nameLocal.split('·')[0].trim())
@@ -9404,7 +10715,7 @@ class PaxTerraApp {
     const switchStart = performance.now();
 
     this.cameraMode = 'globe';
-    const savedWp = GLOBAL_WAYPOINTS[Math.max(0, this._preOceanWaypointIdx)] || GLOBAL_WAYPOINTS[0];
+    const savedWp = this._preOceanStop || GLOBAL_WAYPOINTS[Math.max(0, this._preOceanWaypointIdx)] || GLOBAL_WAYPOINTS[0];
     const activeTab = savedWp.id === 'taiwan' ? 'taiwan' : 'globe';
     document.querySelectorAll('.cam-btn').forEach((b) => b.classList.toggle('active', b.dataset.cam === activeTab));
 
@@ -9417,7 +10728,12 @@ class PaxTerraApp {
     this.audio.setOceanMode(false);
 
     // Restore exact pre-ocean station & frame!
-    this._activateWaypoint(this._preOceanWaypointIdx, false, true);
+    const schedIdx = this.full365Schedule.findIndex((s) => s.id === savedWp.id);
+    if (schedIdx >= 0) {
+      this._activateScheduleStop(schedIdx, false, true);
+    } else {
+      this._activateWaypoint(this._preOceanWaypointIdx, false, true);
+    }
     if (savedWp.id === 'taiwan') {
       this._flyToStationCloseUp(savedWp);
     } else {
@@ -9442,9 +10758,9 @@ class PaxTerraApp {
 
     // Save current land station BEFORE entering Ocean so Return goes right back to it!
     if (mode === 'ocean' && this.cameraMode !== 'ocean') {
-      const curWp = GLOBAL_WAYPOINTS[Math.max(0, this.activeWaypointIndex)];
+      const curWp = this._currentActiveStop || GLOBAL_WAYPOINTS[Math.max(0, this.activeWaypointIndex)];
       if (curWp && curWp.type !== 'ocean') {
-        this._preOceanWaypointIdx = Math.max(0, this.activeWaypointIndex);
+        this._preOceanStop = curWp;
       }
     }
 
@@ -9475,7 +10791,6 @@ class PaxTerraApp {
         this._refreshEngineStatusUI();
       });
 
-      // 3.0s Timeout Guard: if Ocean image ever stalls, force Illustrated Species Mode so user is never stuck!
       this._activeTransitionTimer = setTimeout(() => {
         if (token !== this._transitionSeq) return;
         if (this.oceanViewport && !this.oceanViewport.firstFrameRendered) {
@@ -9497,9 +10812,11 @@ class PaxTerraApp {
     this.audio.setOceanMode(false);
 
     if (mode === 'globe') {
+      this._stationHoldSec = 0;
       const geo = this.world?.getSleighGeoAtProgress(this.routeProgress) || { lon: 42, lat: 36 };
       this.world?.flyToOuterSpaceFullEarth(geo.lon, geo.lat, 1.8);
     } else if (mode === 'follow') {
+      this._stationHoldSec = 0;
       const geo = this.world?.getSleighGeoAtProgress(this.routeProgress) || { lon: 25.8, lat: 66.5 };
       if (this.world?.isCanvasFallback) {
         this.world.flyToLocation(geo.lon, geo.lat, 2100, -20, 0, 1.2);
@@ -9508,41 +10825,45 @@ class PaxTerraApp {
       }
       this._update4KShowcaseWindow(null, true);
     } else if (mode === 'taiwan') {
-      const twIdx = GLOBAL_WAYPOINTS.findIndex((w) => w.id === 'taiwan');
-      if (twIdx >= 0) {
-        this._preOceanWaypointIdx = twIdx;
+      const schedTwIdx = this.full365Schedule.findIndex((w) => w.id === 'taiwan');
+      if (schedTwIdx >= 0) {
+        const wp = this.full365Schedule[schedTwIdx];
+        this._preOceanStop = wp;
+        this._stationHoldSec = 30.0;
         this.timeMode = 'showcase';
         this._syncTimeModeButtons();
-        const wp = GLOBAL_WAYPOINTS[twIdx];
-        this.routeProgress = wp.curveU ?? (twIdx / (GLOBAL_WAYPOINTS.length - 1));
-        this._activateWaypoint(twIdx, true);
+        this.routeProgress = wp.progress365;
+        this._activateScheduleStop(schedTwIdx, true);
         this._flyToStationCloseUp(wp);
       }
     } else if (mode === 'peace_bridge') {
       this.scheduleFilter = 'peace_bridge';
       document.querySelectorAll('.filter-chip').forEach((c) => c.classList.toggle('active', c.dataset.filter === 'peace_bridge'));
       this._toggleRightDrawer('schedule');
-      const pbIdx = GLOBAL_WAYPOINTS.findIndex((w, idx) => idx > this.activeWaypointIndex && w.isPeaceBridge);
-      const targetIdx = pbIdx >= 0 ? pbIdx : GLOBAL_WAYPOINTS.findIndex((w) => w.isPeaceBridge);
+      const pbIdx = this.full365Schedule.findIndex((w, idx) => idx > this.activeScheduleIndex && w.isPeaceBridge);
+      const targetIdx = pbIdx >= 0 ? pbIdx : this.full365Schedule.findIndex((w) => w.isPeaceBridge);
       if (targetIdx >= 0) {
-        const wp = GLOBAL_WAYPOINTS[targetIdx];
-        this.routeProgress = wp.curveU ?? (targetIdx / (GLOBAL_WAYPOINTS.length - 1));
-        this._activateWaypoint(targetIdx, true);
+        const wp = this.full365Schedule[targetIdx];
+        this._stationHoldSec = 30.0;
+        this.routeProgress = wp.progress365;
+        this._activateScheduleStop(targetIdx, true);
         this._flyToStationCloseUp(wp);
       }
     } else if (mode === 'cathedrals') {
       this.scheduleFilter = 'cathedral';
       document.querySelectorAll('.filter-chip').forEach((c) => c.classList.toggle('active', c.dataset.filter === 'cathedral'));
       this._toggleRightDrawer('schedule');
-      const catIdx = GLOBAL_WAYPOINTS.findIndex((w, idx) => idx > this.activeWaypointIndex && w.type === 'cathedral');
-      const targetIdx = catIdx >= 0 ? catIdx : GLOBAL_WAYPOINTS.findIndex((w) => w.type === 'cathedral');
+      const catIdx = this.full365Schedule.findIndex((w, idx) => idx > this.activeScheduleIndex && w.type === 'cathedral');
+      const targetIdx = catIdx >= 0 ? catIdx : this.full365Schedule.findIndex((w) => w.type === 'cathedral');
       if (targetIdx >= 0) {
-        const wp = GLOBAL_WAYPOINTS[targetIdx];
-        this.routeProgress = wp.curveU ?? (targetIdx / (GLOBAL_WAYPOINTS.length - 1));
-        this._activateWaypoint(targetIdx, true);
+        const wp = this.full365Schedule[targetIdx];
+        this._stationHoldSec = 30.0;
+        this.routeProgress = wp.progress365;
+        this._activateScheduleStop(targetIdx, true);
         this._flyToStationCloseUp(wp);
       }
     } else if (mode === 'aurora') {
+      this._stationHoldSec = 25.0;
       this._toggleRightDrawer('aurora');
       this.world?.flyToLocation(25.8473, 66.5436, 980, -16, 0, 2.0);
     }
@@ -9598,44 +10919,134 @@ class PaxTerraApp {
     }
   }
 
-  _activateWaypoint(idx, forceCelebration = false, silentBoot = false) {
-    if (this.activeWaypointIndex === idx && !forceCelebration) return;
-    this.activeWaypointIndex = idx;
-    const wp = GLOBAL_WAYPOINTS[idx];
+  _seedInitialVisitedFlags(todayDayOfYear) {
+    this.visitedFlagsHistory = [];
+    const total = this.full365Schedule.length;
+    for (let k = 4; k >= 1; k--) {
+      const idx = ((todayDayOfYear - 1 - k) % total + total) % total;
+      const st = this.full365Schedule[idx];
+      const fCode = st?.flagCode || NeuralVoiceEngine.getFlagCode(st);
+      if (st && fCode) {
+        this._recordVisitedCountryFlag(st, fCode, false);
+      }
+    }
+  }
+
+  _recordVisitedCountryFlag(stop, flagCode, refreshDom = true) {
+    if (!stop || !flagCode) return;
+    const code = flagCode.toLowerCase();
+    const existingIdx = this.visitedFlagsHistory.findIndex((item) => item.code === code);
+    if (existingIdx >= 0) this.visitedFlagsHistory.splice(existingIdx, 1);
+    this.visitedFlagsHistory.push({
+      code,
+      stop,
+      shortName: stop.nameEn.split('·')[0].trim()
+    });
+    if (this.visitedFlagsHistory.length > 9) {
+      this.visitedFlagsHistory.shift();
+    }
+    if (refreshDom) this._renderPassedFlagsRibbon();
+  }
+
+  _renderPassedFlagsRibbon() {
+    const titleEl = document.getElementById('passedFlagsTitle');
+    const ribbon = document.getElementById('passedFlagsRibbon');
+    if (titleEl) {
+      titleEl.textContent = this.lang === 'zh-TW' ? '🚩 經過國旗:' : '🚩 Flags:';
+    }
+    if (!ribbon) return;
+    ribbon.innerHTML = '';
+    const items = [...this.visitedFlagsHistory].reverse();
+    items.forEach((entry, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `passed-flag-chip${idx === 0 ? ' current' : ''}`;
+      btn.title = `${entry.shortName} (${entry.stop.ymdStr || ''})`;
+      btn.innerHTML = `<img src="https://flagcdn.com/w40/${entry.code}.png" alt="${entry.shortName}" /><span>${entry.code.toUpperCase()}</span>`;
+      btn.addEventListener('click', () => {
+        this._unlockSensoryOnFirstGesture(true);
+        this._stationHoldSec = 30.0;
+        if (this.cameraMode === 'ocean') this._returnFromOceanToSavedStation();
+        this.cameraMode = 'globe';
+        document.querySelectorAll('.cam-btn').forEach((b) => b.classList.toggle('active', b.dataset.cam === (entry.stop.id === 'taiwan' ? 'taiwan' : 'globe')));
+        const sIdx = this.full365Schedule.findIndex((s) => s.id === entry.stop.id);
+        if (sIdx >= 0) {
+          this.routeProgress = this.full365Schedule[sIdx].progress365;
+          this._activateScheduleStop(sIdx, true);
+        }
+        this._flyToStationCloseUp(entry.stop);
+      });
+      ribbon.appendChild(btn);
+    });
+  }
+
+  _activateWaypoint(heroIdx, forceCelebration = false, silentBoot = false) {
+    const wp = GLOBAL_WAYPOINTS[heroIdx];
     if (!wp) return;
+    const schedIdx = this.full365Schedule.findIndex((s) => s.id === wp.id);
+    if (schedIdx >= 0) {
+      this._activateScheduleStop(schedIdx, forceCelebration, silentBoot);
+    }
+  }
+
+  _activateScheduleStop(schedIdx, forceCelebration = false, silentBoot = false) {
+    if (this.activeScheduleIndex === schedIdx && !forceCelebration) return;
+    this.activeScheduleIndex = schedIdx;
+    const wp = this.full365Schedule[schedIdx];
+    if (!wp) return;
+    this._currentActiveStop = wp;
 
     if (wp.type !== 'ocean') {
-      this._preOceanWaypointIdx = idx;
+      this._preOceanStop = wp;
     }
-    this.world?.setActiveStationIndex?.(idx);
 
-    document.getElementById('wpRegionBadge').textContent = wp.regionEn;
+    const heroIdx = GLOBAL_WAYPOINTS.findIndex((h) => h.id === wp.id);
+    if (heroIdx >= 0) {
+      this.activeWaypointIndex = heroIdx;
+      this.world?.setActiveStationIndex?.(heroIdx);
+    }
+    this.world?.presentDynamicCountryStop?.(wp);
+
+    const dateBadge = wp.ymdStr ? `${wp.ymdStr} · ` : '';
+    document.getElementById('wpRegionBadge').textContent = `${dateBadge}${wp.regionEn}`;
     document.getElementById('wpCountryTitle').textContent = wp.nameEn;
     document.getElementById('wpLocalSub').textContent = wp.nameLocal;
     document.getElementById('wpGreetingNative').textContent = wp.greetingLocal;
     document.getElementById('wpGreetingEn').textContent = wp.greetingEn;
     document.getElementById('wpLandmarkName').textContent = `🏛️ ${wp.landmarkNameEn}`;
 
-    const flagCode = NeuralVoiceEngine.getFlagCode(wp);
+    const flagCode = wp.flagCode || NeuralVoiceEngine.getFlagCode(wp);
     const flagImg = document.getElementById('wpFlagImg');
     if (flagImg) {
       if (flagCode) {
         flagImg.style.display = 'block';
-        flagImg.src = `https://flagcdn.com/w160/${flagCode}.png`;
+        flagImg.src = `https://flagcdn.com/w160/${flagCode.toLowerCase()}.png`;
+        this._recordVisitedCountryFlag(wp, flagCode, true);
       } else {
         flagImg.style.display = 'none';
       }
     }
 
+    const coordEl = document.getElementById('coordReadout');
+    if (coordEl) {
+      const latTag = `${Math.abs(wp.lat).toFixed(2)}°${wp.lat >= 0 ? 'N' : 'S'}`;
+      const lonTag = `${Math.abs(wp.lon).toFixed(2)}°${wp.lon >= 0 ? 'E' : 'W'}`;
+      coordEl.textContent = `${latTag}, ${lonTag}`;
+    }
+
     const voiceBadge = document.getElementById('voicePackBadge');
     if (voiceBadge) {
-      voiceBadge.textContent = (wp.voiceLang === 'zh-TW') ? '🎙️ 台灣人口音' : `🎙️ ${wp.voiceLang}`;
+      voiceBadge.textContent = NeuralVoiceEngine.getVoiceActorLabel(wp.voiceLang, this.lang === 'zh-TW');
     }
 
     this._syncZoomPresetLabels();
     this._update4KShowcaseWindow(wp, false);
 
     if (!silentBoot) {
+      // Smoothly rotate Global View toward newly reached country so Map & Card NEVER drift out of sync!
+      if (!forceCelebration && this.cameraMode === 'globe' && this._stationHoldSec <= 0 && (this.world?.getCameraAltitudeMeters?.() || 0) > 3500000) {
+        this.world.flyToOuterSpaceFullEarth(wp.lon, wp.lat, 2.4);
+      }
       this.world?.celebrateWaypointFireworks(wp, (this._audioUnlocked && !this.globalMuted) ? this.audio : null);
       if (this._audioUnlocked && !this.globalMuted) {
         if (wp.type === 'cathedral') {
@@ -9672,11 +11083,18 @@ class PaxTerraApp {
     this._syncTimeModeButtons();
     this._refreshDayNightLabel();
     this._refreshDynamicButtons();
+    this._renderPassedFlagsRibbon();
     this._updateOceanBreadcrumbLabel();
     this._renderSelectedOceanSpecies(this._currentOceanSpecies || OCEAN_SPECIES_CATALOG[0]);
     this._renderScheduleList();
     this._renderSevenDayForecast();
     this._refreshEngineStatusUI();
+
+    const fwBtnSpan = document.querySelector('#btnFireworksNow [data-i18n="fireworksBtn"]');
+    if (fwBtnSpan) {
+      const yr = new Date().getFullYear();
+      fwBtnSpan.textContent = this.lang === 'zh-TW' ? `${yr} 年度煙火` : `${yr} Fireworks`;
+    }
   }
 
   _refreshDayNightLabel() {
@@ -9705,13 +11123,14 @@ class PaxTerraApp {
     }
   }
 
-  // Formats schedule row time strictly according to the CURRENT active Time Mode (Section 七.5)!
   _formatModeSpecificScheduleMeta(wp, stopProg) {
     const isZh = this.lang === 'zh-TW';
+    const sysCal = getSystemCalendarState(new Date());
+    const isTodayStop = wp.dayOfYear === sysCal.dayOfYear;
     if (this.timeMode === 'year365') {
-      const dayIdx = Math.min(365, Math.max(1, Math.round(1 + stopProg * 364)));
-      const datePart = wp.monthDayStr || `Day ${dayIdx}`;
-      return isZh ? `${datePart}（第 ${dayIdx} 天）` : `${datePart} · Day ${dayIdx}`;
+      const datePart = wp.ymdStr || wp.monthDayStr || `Day ${wp.dayOfYear || 1}`;
+      const todayTag = isTodayStop ? (isZh ? ' [今日]' : ' [TODAY]') : '';
+      return `${datePart}${todayTag}`;
     }
     if (this.timeMode === 'calendar') {
       const hrs = stopProg * 38.0;
@@ -9719,13 +11138,11 @@ class PaxTerraApp {
       const m = Math.floor((hrs - h) * 60);
       return isZh ? `聖誕航程 +${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m` : `Dec 24–25 +${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m`;
     }
-    // Showcase Mode: Remaining countdown in minutes & seconds!
-    let diff = stopProg - ((this.routeProgress % 1 + 1) % 1);
-    if (diff < 0) diff += 1.0;
-    const secRem = Math.round((diff * 960) / Math.max(0.1, this.speedMultiplier));
-    const mm = Math.floor(secRem / 60);
-    const ss = secRem % 60;
-    return isZh ? `約 ${mm}分 ${String(ss).padStart(2, '0')}秒後` : `in ${mm}m ${String(ss).padStart(2, '0')}s`;
+    const datePrefix = wp.ymdStr ? `${wp.ymdStr} · ` : '';
+    if (isTodayStop) {
+      return isZh ? `${datePrefix}今日站點` : `${datePrefix}TODAY`;
+    }
+    return datePrefix + (isZh ? `第 ${wp.dayOfYear || 1} 天` : `Day ${wp.dayOfYear || 1}`);
   }
 
   _renderSevenDayForecast() {
@@ -9733,12 +11150,21 @@ class PaxTerraApp {
     if (!fcEl) return;
     fcEl.innerHTML = '';
     const isZh = this.lang === 'zh-TW';
-    const days = computeSevenDayForecast(this.full365Schedule, this.routeProgress);
+    const nowDate = new Date();
+    const hintEl = document.getElementById('forecastModeHint');
+    if (hintEl) {
+      const cal = getSystemCalendarState(nowDate);
+      hintEl.textContent = isZh
+        ? `系統時間同步：${cal.ymd}（${cal.year} 全年隨機排定各國航線）`
+        : `Synced to System Clock: ${cal.ymd} (${cal.year} Randomized Global Schedule)`;
+    }
+
+    const days = computeSevenDayForecast(this.full365Schedule, null, nowDate);
     days.forEach((item) => {
       const st = item.stop;
       const flag = st.flagCode || NeuralVoiceEngine.getFlagCode(st);
       const flagHtml = flag
-        ? `<img src="https://flagcdn.com/w40/${flag}.png" style="width:20px;height:14px;border-radius:3px;vertical-align:middle;margin-right:5px;" alt="" />`
+        ? `<img src="https://flagcdn.com/w40/${flag.toLowerCase()}.png" style="width:20px;height:14px;border-radius:3px;vertical-align:middle;margin-right:5px;" alt="" />`
         : '🐋 ';
       const badge = item.dayOffset === 0 ? (isZh ? '今日站點' : 'TODAY') : (isZh ? `+${item.dayOffset} 天` : `Day +${item.dayOffset}`);
       const row = document.createElement('div');
@@ -9749,20 +11175,23 @@ class PaxTerraApp {
           <div class="sched-name">${flagHtml}${st.nameEn}</div>
           <div class="sched-sub">${st.landmarkNameEn}</div>
         </div>
-        <div class="sched-eta">${badge}<br/><span style="color:#bae6fd">${item.dateLabel}</span></div>
+        <div class="sched-eta">${badge}<br/><span style="color:#bae6fd">${item.ymdStr}</span></div>
       `;
       const selectForecastRow = () => {
-        this._unlockSensoryOnFirstGesture();
+        this._unlockSensoryOnFirstGesture(true);
+        this._stationHoldSec = 30.0;
         this.timeMode = 'showcase';
         this._syncTimeModeButtons();
         this.routeProgress = st.progress365;
+        const sIdx = this.full365Schedule.findIndex((x) => x.id === st.id);
+        if (sIdx >= 0) this._activateScheduleStop(sIdx, true);
         if (st.type === 'ocean') {
           this.setCameraMode('ocean');
         } else {
           if (this.cameraMode === 'ocean') this._returnFromOceanToSavedStation();
-          this.world?.flyToLocation(st.lon, st.lat, 1050, -22, -16, 1.8);
-          this.world?.celebrateWaypointFireworks(st, this.globalMuted ? null : this.audio);
-          this.voice.speakWaypoint(st, true);
+          this.cameraMode = 'globe';
+          document.querySelectorAll('.cam-btn').forEach((b) => b.classList.toggle('active', b.dataset.cam === (st.id === 'taiwan' ? 'taiwan' : 'globe')));
+          this._flyToStationCloseUp(st);
         }
       };
       row.addEventListener('click', selectForecastRow);
@@ -9777,48 +11206,37 @@ class PaxTerraApp {
     const q = (document.getElementById('scheduleSearch')?.value || '').toLowerCase().trim();
     listEl.innerHTML = '';
 
-    const sourceList = this.scheduleFilter === 'all' ? this.full365Schedule : GLOBAL_WAYPOINTS;
-    sourceList.forEach((wp, idx) => {
+    this.full365Schedule.forEach((wp, idx) => {
       if (this.scheduleFilter === 'peace_bridge' && !wp.isPeaceBridge) return;
       if (this.scheduleFilter === 'cathedral' && wp.type !== 'cathedral') return;
       if (this.scheduleFilter === 'ocean' && wp.type !== 'ocean') return;
       if (q) {
-        const hay = `${wp.nameEn} ${wp.nameLocal} ${wp.landmarkNameEn} ${wp.greetingLocal}`.toLowerCase();
+        const hay = `${wp.nameEn} ${wp.nameLocal} ${wp.landmarkNameEn} ${wp.greetingLocal} ${wp.ymdStr || ''}`.toLowerCase();
         if (!hay.includes(q)) return;
       }
-      const stopProg = wp.progress365 ?? wp.curveU ?? (idx / Math.max(1, sourceList.length - 1));
+      const stopProg = wp.progress365 ?? (idx / Math.max(1, this.full365Schedule.length - 1));
       const etaStr = this._formatModeSpecificScheduleMeta(wp, stopProg);
       const row = document.createElement('div');
       row.className = 'sched-item';
       row.tabIndex = 0;
-      const icon = wp.isPeaceBridge ? '🌈' : (wp.type === 'cathedral' ? '⛪' : (wp.type === 'ocean' ? '🐋' : (wp.featured ? '🇹🇼' : '🎄')));
+      const fCode = wp.flagCode || NeuralVoiceEngine.getFlagCode(wp);
+      const flagBadge = fCode
+        ? `<img src="https://flagcdn.com/w40/${fCode.toLowerCase()}.png" style="width:18px;height:12px;border-radius:2px;vertical-align:middle;margin-right:5px;" alt="" />`
+        : (wp.type === 'ocean' ? '🐋 ' : '🎄 ');
       row.innerHTML = `
         <div>
-          <div class="sched-name">${icon} ${wp.nameEn}</div>
+          <div class="sched-name">${flagBadge}${wp.nameEn}</div>
           <div class="sched-sub">${wp.landmarkNameEn}</div>
         </div>
         <div class="sched-eta">${etaStr}</div>
       `;
       const activateRow = () => {
-        this._unlockSensoryOnFirstGesture();
+        this._unlockSensoryOnFirstGesture(true);
+        this._stationHoldSec = 30.0;
         this.timeMode = 'showcase';
         this._syncTimeModeButtons();
         this.routeProgress = stopProg;
-        if (wp.isHero3D !== false) {
-          const heroIdx = GLOBAL_WAYPOINTS.findIndex((h) => h.id === wp.id);
-          if (heroIdx >= 0) this._activateWaypoint(heroIdx, true);
-        } else {
-          document.getElementById('wpRegionBadge').textContent = `${wp.monthDayStr || 'Global'} · World Tour`;
-          document.getElementById('wpCountryTitle').textContent = wp.nameEn;
-          document.getElementById('wpLocalSub').textContent = wp.nameLocal;
-          document.getElementById('wpGreetingNative').textContent = wp.greetingLocal;
-          document.getElementById('wpGreetingEn').textContent = wp.greetingEn;
-          document.getElementById('wpLandmarkName').textContent = `🏛️ ${wp.landmarkNameEn}`;
-          const fImg = document.getElementById('wpFlagImg');
-          if (fImg && wp.flagCode) { fImg.style.display = 'block'; fImg.src = `https://flagcdn.com/w160/${wp.flagCode}.png`; }
-          this.world?.celebrateWaypointFireworks(wp, this.globalMuted ? null : this.audio);
-          this.voice.speakWaypoint(wp, true);
-        }
+        this._activateScheduleStop(idx, true);
         if (wp.type === 'ocean') {
           this.setCameraMode('ocean');
         } else {
@@ -9834,13 +11252,22 @@ class PaxTerraApp {
   }
 
   _updateClockAndProgress(dt) {
+    const now = new Date();
+    const sysCal = getSystemCalendarState(now);
+    // Auto-rebuild randomized annual schedule if the system clock crosses midnight into a new year!
+    if (sysCal.year !== this.systemYear) {
+      this.systemYear = sysCal.year;
+      this.full365Schedule = buildFull365WorldSchedule(this.systemYear);
+      this.world?.setAnnualRandomizedRoute?.(this.full365Schedule);
+    }
+
+    if (this._stationHoldSec > 0 && dt > 0) {
+      this._stationHoldSec = Math.max(0, this._stationHoldSec - dt);
+    }
+
     if (this.timeMode === 'year365') {
-      const now = new Date();
-      const startOfYear = Date.UTC(now.getUTCFullYear(), 0, 1, 0, 0, 0);
-      const endOfYear = Date.UTC(now.getUTCFullYear() + 1, 0, 1, 0, 0, 0);
-      this.routeProgress = (now.getTime() - startOfYear) / (endOfYear - startOfYear);
+      this.routeProgress = sysCal.progress;
     } else if (this.timeMode === 'calendar') {
-      const now = new Date();
       const year = now.getUTCFullYear();
       const start = Date.UTC(year, 11, 24, 10, 0, 0);
       const end = Date.UTC(year, 11, 25, 22, 0, 0);
@@ -9851,52 +11278,50 @@ class PaxTerraApp {
         const cycleMs = 24 * 60 * 1000;
         this.routeProgress = ((nowMs % cycleMs) + cycleMs) / cycleMs;
       }
-    } else if (this.isPlayingRoute && dt > 0) {
-      this.routeProgress += (dt / 960) * this.speedMultiplier;
+    } else if (this.isPlayingRoute && this._stationHoldSec <= 0 && dt > 0) {
+      // Smoothly glide through the geodesic-randomized 365-day all-nations route (~20s per country at 1x) starting from Today's System Date!
+      this.routeProgress += (dt / 7200) * this.speedMultiplier;
       if (this.routeProgress >= 1.0) {
         this.routeProgress -= 1.0;
         this.orbitLap++;
       }
     }
 
-    const curDayNum = Math.min(365, Math.max(1, Math.round(1 + ((this.routeProgress % 1 + 1) % 1) * 364)));
     const doyEl = document.getElementById('dayOfYearLabel');
     if (doyEl) {
       doyEl.textContent = this.lang === 'zh-TW'
-        ? `第 ${curDayNum} / 365 站段`
-        : `Step ${curDayNum} / 365`;
+        ? `📅 ${sysCal.ymd}（第 ${sysCal.dayOfYear}/${sysCal.totalDays} 天）`
+        : `📅 ${sysCal.ymd} · Day ${sysCal.dayOfYear}/${sysCal.totalDays}`;
     }
 
     const scrubber = document.getElementById('routeScrubber');
     if (scrubber) scrubber.value = Math.round((this.routeProgress % 1) * 1000);
 
     const uNow = ((this.routeProgress % 1) + 1) % 1;
-    let closestIdx = 0;
-    let minUDiff = Infinity;
-    for (let i = 0; i < GLOBAL_WAYPOINTS.length - 1; i++) {
-      const wu = GLOBAL_WAYPOINTS[i].curveU ?? (i / (GLOBAL_WAYPOINTS.length - 1));
-      let d = Math.abs(uNow - wu);
-      if (d > 0.5) d = 1.0 - d;
-      if (d < minUDiff) { minUDiff = d; closestIdx = i; }
-    }
-    if (closestIdx !== this.activeWaypointIndex && dt > 0) {
-      this._activateWaypoint(closestIdx, false);
+    const schedLen = this.full365Schedule.length;
+    const closestSchedIdx = Math.min(schedLen - 1, Math.max(0, Math.round(uNow * (schedLen - 1))));
+    if (closestSchedIdx !== this.activeScheduleIndex && dt > 0) {
+      this._activateScheduleStop(closestSchedIdx, false);
     }
 
-    const nearest = this._findNearestWaypoint(this.userLocation.lat, this.userLocation.lon);
-    const homeProg = nearest.wp.curveU ?? (nearest.index / (GLOBAL_WAYPOINTS.length - 1));
+    const twSchedIdx = this.full365Schedule.findIndex((s) => s.id === 'taiwan');
+    const homeProg = twSchedIdx >= 0 ? this.full365Schedule[twSchedIdx].progress365 : 0.5;
     let diff = homeProg - uNow;
     if (diff < 0) diff += 1.0;
     const secTotal = this.timeMode === 'showcase'
-      ? Math.round((diff * 960) / Math.max(0.1, this.speedMultiplier))
-      : Math.round(diff * 38 * 3600);
-    const hh = Math.floor(secTotal / 3600);
+      ? Math.round((diff * 4200) / Math.max(0.1, this.speedMultiplier))
+      : Math.round(diff * sysCal.totalDays * 86400);
+    const ddRem = Math.floor(secTotal / 86400);
+    const hh = Math.floor((secTotal % 86400) / 3600);
     const mm = Math.floor((secTotal % 3600) / 60);
     const ss = secTotal % 60;
     const d = { ...UI_I18N.en, ...(UI_I18N[this.lang] || {}) };
     const gpsEl = document.getElementById('gpsReadout');
     if (gpsEl) {
-      gpsEl.innerHTML = `📍 <strong>${this.userLocation.name}</strong> · ${d.gpsArrivingIn}: <span class="gps-countdown">${String(hh).padStart(2, '0')}h ${String(mm).padStart(2, '0')}m ${String(ss).padStart(2, '0')}s</span>`;
+      const timeStr = ddRem > 0
+        ? `${ddRem}d ${String(hh).padStart(2, '0')}h`
+        : `${String(hh).padStart(2, '0')}h ${String(mm).padStart(2, '0')}m ${String(ss).padStart(2, '0')}s`;
+      gpsEl.innerHTML = `📍 <strong>${this.userLocation.name}</strong> · ${d.gpsArrivingIn}: <span class="gps-countdown">${timeStr}</span>`;
     }
   }
 
